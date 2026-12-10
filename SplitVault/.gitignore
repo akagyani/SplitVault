@@ -1,0 +1,32 @@
+# Secrets — never commit private keys or API keys
+.env
+.env.*
+!.env.example
+.envrc
+*.pem
+*.keystore
+*.p12
+keystore/
+keystores/
+UTC--*
+
+# Foundry
+broadcast/
+cache/
+out/
+
+# Node / Next.js / Vercel
+node_modules/
+.next/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+
+contracts/lib/
+.env
+.env.*
