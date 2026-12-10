@@ -44,6 +44,47 @@ const PRIVATE_KEY = /^0x[0-9a-fA-F]{64}$/;
 const DIGITS = /^\d{1,30}$/;
 
 export async function POST(request: Request) {
+  const fastapiUrl = process.env.FASTAPI_INTERNAL_URL?.trim();
+  const serviceKey = process.env.INTERNAL_SERVICE_KEY?.trim();
+
+  // Thin server-side adapter mode: forward to FastAPI without changing the client contract.
+  if (fastapiUrl && serviceKey) {
+    let rawBody: string;
+    try {
+      rawBody = await request.text();
+    } catch {
+      return reply(400, { error: "That request wasn't understood.", code: "bad-request" });
+    }
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "X-Internal-Service-Key": serviceKey,
+    };
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    if (forwardedFor) headers["X-Forwarded-For"] = forwardedFor;
+    const idempotencyKey = request.headers.get("idempotency-key");
+    if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+
+    try {
+      const upstream = await fetch(`${fastapiUrl.replace(/\/+$/, "")}/api/v1/merchant/charge`, {
+        method: "POST",
+        headers,
+        body: rawBody,
+        cache: "no-store",
+      });
+      const data = (await upstream.json().catch(() => null)) as
+        | { hash: string }
+        | { error: string; code: string }
+        | null;
+      if (data) return reply(upstream.status, data);
+      return reply(502, { error: "The demo merchant service returned an invalid response.", code: "merchant" });
+    } catch {
+      return reply(503, {
+        error: "The demo merchant service is temporarily unavailable.",
+        code: "service-unavailable",
+      });
+    }
+  }
+
   const rawKey = process.env.DEMO_MERCHANT_PRIVATE_KEY?.trim();
   const recurring = ADDRESSES.recurringAllowance;
   if (!rawKey || !PRIVATE_KEY.test(rawKey) || !recurring) {

@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-splitvault}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-splitvault}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/splitvault}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-postgresql+asyncpg://postgres:postgres@db:5432/splitvault}
+    networks:
+      - internal
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["sh", "-c", "uvicorn app.main:app --host ${API_HOST:-0.0.0.0} --port ${API_PORT:-8000}"]
+    ports:
+      - "${API_PORT:-8000}:${API_PORT:-8000}"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/splitvault}
+    networks:
+      - public
+      - internal
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  indexer:
+    build:
+      context: .
+      dockerfile: Dockerfile.indexer
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@db:5432/splitvault}
+      CHAIN_ID: ${CHAIN_ID:-84532}
+      BASE_SEPOLIA_RPC_URL: ${BASE_SEPOLIA_RPC_URL:-https://sepolia.base.org}
+      BASE_SEPOLIA_RPC_FALLBACK_URL: ${BASE_SEPOLIA_RPC_FALLBACK_URL:-}
+      RPC_TIMEOUT_SECONDS: ${RPC_TIMEOUT_SECONDS:-10.0}
+      INDEXER_START_BLOCK: ${INDEXER_START_BLOCK:-0}
+      INDEXER_CONFIRMATIONS: ${INDEXER_CONFIRMATIONS:-2}
+      INDEXER_REORG_LOOKBACK: ${INDEXER_REORG_LOOKBACK:-12}
+      INDEXER_BATCH_BLOCKS: ${INDEXER_BATCH_BLOCKS:-2000}
+      INDEXER_POLL_SECONDS: ${INDEXER_POLL_SECONDS:-4.0}
+      DEMO_USDC_ADDRESS: ${DEMO_USDC_ADDRESS:-}
+      GROUP_POOL_ADDRESS: ${GROUP_POOL_ADDRESS:-}
+      REVERSIBLE_TRANSFER_ADDRESS: ${REVERSIBLE_TRANSFER_ADDRESS:-}
+      RECURRING_ALLOWANCE_ADDRESS: ${RECURRING_ALLOWANCE_ADDRESS:-}
+    networks:
+      - internal
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  public:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true

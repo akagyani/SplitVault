@@ -1,0 +1,285 @@
+"""Base Sepolia contract read, event retrieval, and transaction verification service."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from eth_account import Account
+from web3 import AsyncWeb3
+from web3.contract import AsyncContract
+from web3.exceptions import ContractLogicError
+
+from app.core.config import Settings, get_settings
+from app.core.exceptions import AppError, ServiceUnavailableError
+from app.core.security import normalize_address
+from app.services.blockchain.provider import BlockchainProviderService
+
+_ABI_DIR = Path(__file__).resolve().parents[2] / "abis"
+
+
+def load_abi(name: str) -> list[dict[str, Any]]:
+    """Load an exported ABI JSON file from app/abis/."""
+    path = _ABI_DIR / f"{name}.abi.json"
+    with path.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+class ContractReadService:
+    """Reads authoritative state, events, and receipts from Base Sepolia contracts."""
+
+    def __init__(self, provider: BlockchainProviderService, settings: Settings | None = None) -> None:
+        self._provider = provider
+        self._settings = settings or get_settings()
+        self._abis = {
+            "DemoUSDC": load_abi("DemoUSDC"),
+            "GroupPoolEscrow": load_abi("GroupPoolEscrow"),
+            "ReversibleTransfer": load_abi("ReversibleTransfer"),
+            "RecurringAllowance": load_abi("RecurringAllowance"),
+        }
+
+    def _contract(self, w3: AsyncWeb3, abi_name: str, address: str | None) -> AsyncContract:
+        if not address:
+            raise ServiceUnavailableError(f"{abi_name} contract address is not configured.", code="contract-not-configured")
+        checksum = w3.to_checksum_address(address)
+        return w3.eth.contract(address=checksum, abi=self._abis[abi_name])
+
+    # ---------------------------------------------------------------- DemoUSDC
+
+    async def get_usdc_balance(self, account: str) -> int:
+        addr = normalize_address(account)
+
+        async def _call(w3: AsyncWeb3) -> int:
+            c = self._contract(w3, "DemoUSDC", self._settings.demo_usdc_address)
+            return int(await c.functions.balanceOf(w3.to_checksum_address(addr)).call())
+
+        return await self._provider.execute(_call)
+
+    async def get_usdc_allowance(self, owner: str, spender: str) -> int:
+        owner_addr = normalize_address(owner)
+        spender_addr = normalize_address(spender)
+
+        async def _call(w3: AsyncWeb3) -> int:
+            c = self._contract(w3, "DemoUSDC", self._settings.demo_usdc_address)
+            return int(
+                await c.functions.allowance(
+                    w3.to_checksum_address(owner_addr),
+                    w3.to_checksum_address(spender_addr),
+                ).call()
+            )
+
+        return await self._provider.execute(_call)
+
+    # --------------------------------------------------------- GroupPoolEscrow
+
+    async def get_pool(self, pool_id: int) -> dict[str, Any]:
+        async def _call(w3: AsyncWeb3) -> dict[str, Any]:
+            c = self._contract(w3, "GroupPoolEscrow", self._settings.group_pool_address)
+            raw = await c.functions.getPool(pool_id).call()
+            return {
+                "id": int(raw[0]),
+                "creator": normalize_address(raw[1]),
+                "vendor": normalize_address(raw[2]),
+                "title": str(raw[3]),
+                "target_amount": int(raw[4]),
+                "total_deposited": int(raw[5]),
+                "deadline": int(raw[6]),
+                "expected_participants": int(raw[7]),
+                "participant_count": int(raw[8]),
+                "settled": bool(raw[9]),
+                "cancelled": bool(raw[10]),
+            }
+
+        return await self._provider.execute(_call)
+
+    async def get_user_contribution(self, pool_id: int, user: str) -> int:
+        addr = normalize_address(user)
+
+        async def _call(w3: AsyncWeb3) -> int:
+            c = self._contract(w3, "GroupPoolEscrow", self._settings.group_pool_address)
+            return int(await c.functions.contributions(pool_id, w3.to_checksum_address(addr)).call())
+
+        return await self._provider.execute(_call)
+
+    # ------------------------------------------------------ ReversibleTransfer
+
+    async def get_transfer(self, transfer_id: int) -> dict[str, Any]:
+        async def _call(w3: AsyncWeb3) -> dict[str, Any]:
+            c = self._contract(w3, "ReversibleTransfer", self._settings.reversible_transfer_address)
+            raw = await c.functions.getTransfer(transfer_id).call()
+            return {
+                "id": int(raw[0]),
+                "sender": normalize_address(raw[1]),
+                "recipient": normalize_address(raw[2]),
+                "amount": int(raw[3]),
+                "note": str(raw[4]),
+                "created_at": int(raw[5]),
+                "unlock_time": int(raw[6]),
+                "status": int(raw[7]),
+            }
+
+        return await self._provider.execute(_call)
+
+    # ------------------------------------------------------ RecurringAllowance
+
+    async def get_mandate(self, mandate_id: int) -> dict[str, Any]:
+        async def _call(w3: AsyncWeb3) -> dict[str, Any]:
+            c = self._contract(w3, "RecurringAllowance", self._settings.recurring_allowance_address)
+            raw = await c.functions.getMandate(mandate_id).call()
+            return {
+                "id": int(raw[0]),
+                "payer": normalize_address(raw[1]),
+                "payee": normalize_address(raw[2]),
+                "label": str(raw[3]),
+                "max_amount_per_period": int(raw[4]),
+                "period_seconds": int(raw[5]),
+                "last_charged_at": int(raw[6]),
+                "total_charged": int(raw[7]),
+                "active": bool(raw[8]),
+            }
+
+        return await self._provider.execute(_call)
+
+    # ---------------------------------------------------- Events & Receipts
+
+    async def get_latest_block(self) -> tuple[int, str]:
+        async def _call(w3: AsyncWeb3) -> tuple[int, str]:
+            block = await w3.eth.get_block("latest")
+            return int(block["number"]), block["hash"].hex()
+
+        return await self._provider.execute(_call)
+
+    async def get_block_hash(self, block_number: int) -> str:
+        async def _call(w3: AsyncWeb3) -> str:
+            block = await w3.eth.get_block(block_number)
+            return block["hash"].hex()
+
+        return await self._provider.execute(_call)
+
+    async def get_transaction_receipt(self, tx_hash: str) -> dict[str, Any] | None:
+        async def _call(w3: AsyncWeb3) -> dict[str, Any] | None:
+            receipt = await w3.eth.get_transaction_receipt(tx_hash)
+            return dict(receipt) if receipt is not None else None
+
+        return await self._provider.execute(_call)
+
+    async def verify_splitvault_transaction(self, tx_hash: str) -> bool:
+        """Confirm a tx hash is mined with status=1 and touched a configured SplitVault contract."""
+        receipt = await self.get_transaction_receipt(tx_hash)
+        if not receipt or int(receipt.get("status", 0)) != 1:
+            return False
+
+        known = {
+            addr
+            for addr in (
+                self._settings.demo_usdc_address,
+                self._settings.group_pool_address,
+                self._settings.reversible_transfer_address,
+                self._settings.recurring_allowance_address,
+            )
+            if addr
+        }
+        if not known:
+            return True
+        log_addrs = {normalize_address(log["address"]) for log in receipt.get("logs", []) if log.get("address")}
+        return bool(known & log_addrs)
+
+    async def get_contract_events(
+        self, abi_name: str, contract_address: str, from_block: int, to_block: int
+    ) -> list[dict[str, Any]]:
+        """Fetch and decode all ABI events for `contract_address` in [from_block, to_block]."""
+
+        async def _call(w3: AsyncWeb3) -> list[dict[str, Any]]:
+            checksum = w3.to_checksum_address(contract_address)
+            logs = await w3.eth.get_logs({"address": checksum, "fromBlock": from_block, "toBlock": to_block})
+            contract = self._contract(w3, abi_name, contract_address)
+            decoded: list[dict[str, Any]] = []
+            for log in logs:
+                for event_abi in [item for item in self._abis[abi_name] if item.get("type") == "event"]:
+                    try:
+                        parsed = getattr(contract.events, event_abi["name"])().process_log(log)
+                        decoded.append(
+                            {
+                                "event_name": parsed["event"],
+                                "block_number": int(parsed["blockNumber"]),
+                                "block_hash": parsed["blockHash"].hex(),
+                                "tx_hash": parsed["transactionHash"].hex(),
+                                "log_index": int(parsed["logIndex"]),
+                                "args": {k: (v.lower() if isinstance(v, str) and v.startswith("0x") and len(v) == 42 else v) for k, v in dict(parsed["args"]).items()},
+                            }
+                        )
+                        break
+                    except Exception:
+                        continue
+            return decoded
+
+        return await self._provider.execute(_call)
+
+    # ---------------------------------------------- Merchant Charge Execution
+
+    async def submit_merchant_charge(self, mandate_id: int, amount: int, private_key: str) -> str:
+        """Simulate (`eth_call`), sign, and broadcast `RecurringAllowance.executeCharge`."""
+        account = Account.from_key(private_key)
+
+        async def _call(w3: AsyncWeb3) -> str:
+            c = self._contract(w3, "RecurringAllowance", self._settings.recurring_allowance_address)
+            fn = c.functions.executeCharge(mandate_id, amount)
+            try:
+                await fn.call({"from": account.address})
+            except ContractLogicError as exc:
+                raise AppError(f"Mandate charge rejected by contract: {exc}", code="ContractRevert", status_code=400) from exc
+
+            nonce = await w3.eth.get_transaction_count(account.address, "pending")
+            tx = await fn.build_transaction(
+                {
+                    "from": account.address,
+                    "nonce": nonce,
+                    "chainId": self._settings.chain_id,
+                }
+            )
+            signed = account.sign_transaction(tx)
+            tx_hash = await w3.eth.send_raw_transaction(signed.raw_transaction)
+            return tx_hash.hex()
+
+        return await self._provider.execute(_call)
+
+    async def wait_merchant_charge_confirmation(self, tx_hash: str) -> dict[str, Any]:
+        """Wait for receipt, verify `status == 1`, and parse `MandateCharged` event."""
+
+        async def _call(w3: AsyncWeb3) -> dict[str, Any]:
+            c = self._contract(w3, "RecurringAllowance", self._settings.recurring_allowance_address)
+            try:
+                receipt = await w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
+            except TimeoutError as exc:
+                raise AppError(
+                    "Transaction confirmation timed out.", code="tx-timeout", status_code=504
+                ) from exc
+
+            if int(receipt.get("status", 0)) != 1:
+                raise AppError(
+                    "That charge didn't go through and nothing was changed.",
+                    code="not-confirmed",
+                    status_code=502,
+                )
+
+            events = c.events.MandateCharged().process_receipt(receipt)
+            if not events:
+                raise AppError(
+                    "Charge confirmed without MandateCharged event.",
+                    code="not-confirmed",
+                    status_code=502,
+                )
+            evt = events[0]
+            return {
+                "tx_hash": tx_hash,
+                "block_number": int(receipt["blockNumber"]),
+                "charged_at": int(evt["args"]["chargedAt"]),
+                "amount": int(evt["args"]["amount"]),
+            }
+
+        return await self._provider.execute(_call)
+
+    async def execute_merchant_charge(self, mandate_id: int, amount: int, private_key: str) -> str:
+        """Submit and confirm `RecurringAllowance.executeCharge`."""
+        tx_hash = await self.submit_merchant_charge(mandate_id, amount, private_key)
+        await self.wait_merchant_charge_confirmation(tx_hash)
+        return tx_hash
