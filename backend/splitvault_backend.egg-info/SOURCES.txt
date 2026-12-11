@@ -1,3 +1,4 @@
+README.md
 pyproject.toml
 app/__init__.py
 app/main.py
@@ -35,3 +36,11 @@ splitvault_backend.egg-info/SOURCES.txt
 splitvault_backend.egg-info/dependency_links.txt
 splitvault_backend.egg-info/requires.txt
 splitvault_backend.egg-info/top_level.txt
+tests/test_api.py
+tests/test_auth.py
+tests/test_base_sepolia_integration.py
+tests/test_blockchain.py
+tests/test_e2e_workflows.py
+tests/test_indexer_and_merchant.py
+tests/test_repositories.py
+tests/test_security_and_schemas.py

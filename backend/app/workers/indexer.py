@@ -126,10 +126,11 @@ async def index_once(
     return processed_counts
 
 
-async def run_worker() -> None:
+async def run_worker(*, manage_engine: bool = True) -> None:
     """Long-running indexer loop with exponential backoff on RPC outages."""
     settings = get_settings()
-    configure_logging(settings.log_level)
+    if manage_engine:
+        configure_logging(settings.log_level)
     provider = BlockchainProviderService(settings)
     contracts = ContractReadService(provider, settings)
     logger.info("indexer_started", chain_id=settings.chain_id)
@@ -141,6 +142,8 @@ async def run_worker() -> None:
                 counts = await index_once(settings, contracts)
                 consecutive_failures = 0
                 logger.info("indexer_tick", counts=counts)
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 consecutive_failures += 1
                 backoff = min(60.0, settings.indexer_poll_seconds * (2 ** min(consecutive_failures, 4)))
@@ -149,7 +152,8 @@ async def run_worker() -> None:
                 continue
             await asyncio.sleep(settings.indexer_poll_seconds)
     finally:
-        await dispose_engine()
+        if manage_engine:
+            await dispose_engine()
 
 
 if __name__ == "__main__":

@@ -261,7 +261,7 @@ async def test_security_audit_sql_injection_cors_and_error_redaction(
     mock_contracts = MagicMock()
     mock_contracts.get_latest_block = AsyncMock(return_value=(100, "0x" + "f" * 64))
 
-    app = create_app()
+    app = create_app(test_settings)
     app.dependency_overrides[get_db_session] = lambda: db_session
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_auth_service] = lambda: mock_auth

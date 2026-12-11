@@ -12,7 +12,9 @@ from app.db.base import Base
 @pytest.fixture
 def test_settings() -> Settings:
     return Settings(
+        _env_file=None,
         environment="local",
+        cors_origins="http://localhost:3000",
         database_url="sqlite+aiosqlite:///:memory:",
         chain_id=84532,
         privy_app_id="cm_test_app_id",

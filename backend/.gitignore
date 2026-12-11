@@ -1,0 +1,31 @@
+# Environment & Secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Python bytecode & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases & logs
+*.db
+*.sqlite
+*.sqlite3
+*.log

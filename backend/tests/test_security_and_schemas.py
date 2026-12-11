@@ -58,3 +58,14 @@ def test_schemas_enforce_uint256_digit_strings() -> None:
 
 def test_hash_request_payload_is_deterministic() -> None:
     assert hash_request_payload({"b": 2, "a": 1}) == hash_request_payload({"a": 1, "b": 2})
+
+
+def test_supabase_pooler_url_disables_statement_cache() -> None:
+    from app.db.session import prepare_asyncpg_url_and_args
+
+    url, args = prepare_asyncpg_url_and_args(
+        "postgresql+asyncpg://postgres.ref:pass@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require"
+    )
+    assert "sslmode" not in url
+    assert args["ssl"] == "require"
+    assert args["statement_cache_size"] == 0

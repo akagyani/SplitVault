@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     chain_id: int = 84532
     base_sepolia_rpc_url: str = "https://sepolia.base.org"
     base_sepolia_rpc_fallback_url: str | None = None
+    # Indexer settings
+    enable_embedded_indexer: bool = False
     rpc_timeout_seconds: float = 10.0
     indexer_start_block: int = 0
     indexer_confirmations: int = 2
@@ -47,6 +49,20 @@ class Settings(BaseSettings):
     keeper_private_key: SecretStr | None = None
     internal_service_key: SecretStr | None = None
     cron_secret: SecretStr | None = None
+
+    @field_validator("database_url", "database_direct_url", mode="before")
+    @classmethod
+    def _normalize_db_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if cleaned.startswith("postgres://"):
+            return "postgresql+asyncpg://" + cleaned[len("postgres://") :]
+        if cleaned.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + cleaned[len("postgresql://") :]
+        return cleaned
 
     @field_validator(
         "demo_usdc_address",

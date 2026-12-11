@@ -1,6 +1,7 @@
 """FastAPI application entrypoint."""
 
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -8,10 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.core.logging import configure_logging, get_logger
 from app.db.session import dispose_engine
+from app.workers.indexer import run_worker
 
 logger = get_logger(__name__)
 
@@ -20,14 +22,28 @@ logger = get_logger(__name__)
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
-    logger.info("api_starting", environment=settings.environment, chain_id=settings.chain_id)
-    yield
-    await dispose_engine()
-    logger.info("api_stopped")
+    logger.info(
+        "api_starting",
+        environment=settings.environment,
+        chain_id=settings.chain_id,
+        embedded_indexer=settings.enable_embedded_indexer,
+    )
+    indexer_task: asyncio.Task[None] | None = None
+    if settings.enable_embedded_indexer:
+        indexer_task = asyncio.create_task(run_worker(manage_engine=False))
+    try:
+        yield
+    finally:
+        if indexer_task is not None:
+            indexer_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await indexer_task
+        await dispose_engine()
+        logger.info("api_stopped")
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
+def create_app(settings_override: Settings | None = None) -> FastAPI:
+    settings = settings_override or get_settings()
     app = FastAPI(
         title="SplitVault Backend API",
         version="0.1.0",
