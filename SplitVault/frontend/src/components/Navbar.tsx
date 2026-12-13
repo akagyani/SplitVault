@@ -103,13 +103,14 @@ function AccountControls() {
             if (userAddress) void copy(userAddress);
           }}
           aria-describedby={tipId}
-          aria-label={`${label}. Copy wallet address`}
           className="inline-flex h-11 items-center gap-2.5 rounded-full border border-line-strong bg-surface py-1 pr-1 pl-1 hover:bg-sunken sm:pr-4"
         >
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-patina-tint text-sm font-bold text-patina-strong">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-patina-tint text-sm font-bold text-patina-strong">
             {initial}
           </span>
           <span className="hidden max-w-44 truncate text-sm font-medium sm:inline">{label}</span>
+          <span className="sr-only sm:hidden">{label}</span>
+          <span className="sr-only">, copy wallet address</span>
           {copied ? (
             <Check aria-hidden className="hidden size-4 text-patina sm:block" />
           ) : (

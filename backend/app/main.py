@@ -76,6 +76,15 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
+    @app.get("/", include_in_schema=False)
+    async def root() -> dict[str, str]:
+        """Return API discovery links at root so `/` does not return 404."""
+        return {
+            "service": "SplitVault Backend API",
+            "docs": "/docs",
+            "health": "/api/v1/health",
+        }
+
     app.include_router(api_router)
     return app
 

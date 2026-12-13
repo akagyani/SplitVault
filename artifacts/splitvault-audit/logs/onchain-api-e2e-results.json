@@ -1,0 +1,122 @@
+[
+  {
+    "id": "WEB3-01",
+    "phase": "Phase 4",
+    "name": "Verify Anvil chainId is 84532 and all 4 contracts have bytecode",
+    "status": "PASS",
+    "durationMs": 104,
+    "detail": "chainId=84532, 4 contracts verified"
+  },
+  {
+    "id": "WEB3-02",
+    "phase": "Phase 4",
+    "name": "Faucet mints 100 USDC to Account #0 and #2 and enforces cooldown",
+    "status": "PASS",
+    "durationMs": 66,
+    "detail": "Account#0=+100 USDC, Account#2=+100 USDC, cooldown enforced"
+  },
+  {
+    "id": "E2E-OC-A1",
+    "phase": "Phase 6",
+    "name": "GroupPool: create, multi-account contribute, auto-settle to vendor",
+    "status": "PASS",
+    "durationMs": 62,
+    "detail": "poolId=19 settled, vendor received 150 USDC"
+  },
+  {
+    "id": "E2E-OC-A2",
+    "phase": "Phase 6",
+    "name": "GroupPool: cancel pool, claim refund, duplicate claim reverts",
+    "status": "PASS",
+    "durationMs": 59,
+    "detail": "poolId=20 cancelled, 40 USDC refunded, duplicate blocked"
+  },
+  {
+    "id": "E2E-OC-A3",
+    "phase": "Phase 6",
+    "name": "GroupPool: expired pool unlocks refund after time advance",
+    "status": "PASS",
+    "durationMs": 42,
+    "detail": "poolId=21 expired after +61s, 30 USDC refunded"
+  },
+  {
+    "id": "E2E-OC-B1",
+    "phase": "Phase 6",
+    "name": "ReversibleTransfer: initiate, verify escrow, cancel for refund",
+    "status": "PASS",
+    "durationMs": 39,
+    "detail": "transferId=19 cancelled, 20 USDC refunded"
+  },
+  {
+    "id": "E2E-OC-B2",
+    "phase": "Phase 6",
+    "name": "ReversibleTransfer: unauthorized confirm rejected, sender confirmImmediate succeeds",
+    "status": "PASS",
+    "durationMs": 35,
+    "detail": "transferId=20 confirmed early, recipient +15 USDC"
+  },
+  {
+    "id": "E2E-OC-B3",
+    "phase": "Phase 6",
+    "name": "ReversibleTransfer: premature finalize blocked, expiry finalize pays recipient, duplicate blocked",
+    "status": "PASS",
+    "durationMs": 41,
+    "detail": "transferId=21 finalized after +61s, recipient +25 USDC"
+  },
+  {
+    "id": "API-01",
+    "phase": "Phase 5",
+    "name": "Setup on-chain mandate #1 for Demo Merchant and verify valid API charge",
+    "status": "PASS",
+    "durationMs": 1848,
+    "detail": "mandateId=15 charged 15 USDC via API, tx=0x0b0ed7346cafb49710760747a698fd86f6d13e475fe190723dc732f21c50dbcc"
+  },
+  {
+    "id": "API-02",
+    "phase": "Phase 5",
+    "name": "API rejects excessive charge and duplicate same-period charge",
+    "status": "PASS",
+    "durationMs": 881,
+    "detail": "Excessive=400(AmountExceedsMax), SamePeriod=400(PeriodNotElapsed)"
+  },
+  {
+    "id": "API-03",
+    "phase": "Phase 5",
+    "name": "API executes next-period charge after Anvil time advance & handles concurrent charges",
+    "status": "PASS",
+    "durationMs": 556,
+    "detail": "Concurrent charges: 1 succeeded (200), 1 rejected (409), totalCharged=30 USDC"
+  },
+  {
+    "id": "API-04",
+    "phase": "Phase 5",
+    "name": "API rejects charge after on-chain mandate revocation",
+    "status": "PASS",
+    "durationMs": 466,
+    "detail": "Revoked mandate rejected with 400(MandateNotActive)"
+  },
+  {
+    "id": "API-05",
+    "phase": "Phase 5",
+    "name": "API validation: malformed JSON, missing params, zero/unknown mandate, zero amount, bad idempotency header, non-merchant mandate",
+    "status": "PASS",
+    "durationMs": 4048,
+    "detail": "All 9 invalid payload/header/mandate cases returned 400"
+  },
+  {
+    "id": "API-06-BUG-REPRO",
+    "phase": "Phase 5",
+    "name": "API validation: JSON literal null, array, primitive return 400",
+    "status": "PASS",
+    "durationMs": 1619,
+    "detail": "null, [], \"hello\", 123 all returned 400 bad-request"
+  },
+  {
+    "id": "API-07",
+    "phase": "Phase 5",
+    "name": "API enforces rate limit and ignores spoofed X-Forwarded-For headers",
+    "status": "PASS",
+    "durationMs": 4659,
+    "detail": "Idempotency replay=200(same hash), conflict=409; rotating X-Forwarded-For hit 429 (400,400,400,400,400,429,429,429)"
+  }
+]

@@ -1,6 +1,7 @@
 # Environment & Secrets (never commit real credentials)
 .env
 .env.*
+env.env
 !.env.example
 
 # Python bytecode & build artifacts

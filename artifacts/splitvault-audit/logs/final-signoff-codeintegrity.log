@@ -1,0 +1,35 @@
+﻿
+
+TimeCreated : 12-12-2026 22:23:44
+Id          : 3077
+Message     : Code Integrity determined that a process 
+              (\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe) attempted to load 
+              \Device\HarddiskVolume3\Users\Drishaant Sarkar\.foundry\bin\anvil.exe that did not meet the Enterprise 
+              signing level requirements or violated code integrity policy (Policy 
+              ID:{0283ac0f-fff1-49ae-ada1-8a933130cad6}).
+
+TimeCreated : 12-12-2026 22:23:40
+Id          : 3077
+Message     : Code Integrity determined that a process 
+              (\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe) attempted to load 
+              \Device\HarddiskVolume3\Users\Drishaant Sarkar\.foundry\bin\anvil.exe that did not meet the Enterprise 
+              signing level requirements or violated code integrity policy (Policy 
+              ID:{0283ac0f-fff1-49ae-ada1-8a933130cad6}).
+
+TimeCreated : 12-12-2026 22:23:35
+Id          : 3077
+Message     : Code Integrity determined that a process 
+              (\Device\HarddiskVolume3\Windows\System32\WindowsPowerShell\v1.0\powershell.exe) attempted to load 
+              \Device\HarddiskVolume3\Users\Drishaant Sarkar\.foundry\bin\anvil.exe that did not meet the Enterprise 
+              signing level requirements or violated code integrity policy (Policy 
+              ID:{0283ac0f-fff1-49ae-ada1-8a933130cad6}).
+
+
+
+
+Algorithm       Hash                                                                   Path                            
+---------       ----                                                                   ----                            
+SHA256          DD5866E5293254AEABE9B0556F1052F84110DD362FB4E578E2529B7F8797302A       C:\Users\Drishaant Sarkar\.fo...
+SHA256          EA7DAED7CB7A459ADA97FB0675485133F2CAE95F1EE4BA3A6FD6A057B294732C       C:\Users\Drishaant Sarkar\Dow...
+
+

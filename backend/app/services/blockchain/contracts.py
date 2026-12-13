@@ -1,18 +1,42 @@
 """Base Sepolia contract read, event retrieval, and transaction verification service."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
-from typing import Any
-
-from eth_account import Account
-from web3 import AsyncWeb3
-from web3.contract import AsyncContract
-from web3.exceptions import ContractLogicError
+from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError, ServiceUnavailableError
 from app.core.security import normalize_address
 from app.services.blockchain.provider import BlockchainProviderService
+
+if TYPE_CHECKING:
+    from web3 import AsyncWeb3
+    from web3.contract import AsyncContract
+
+
+def _load_eth_account() -> Any:
+    """Import eth_account lazily so hosts without native _regex.pyd can run DB/API endpoints."""
+    try:
+        from eth_account import Account
+
+        return Account
+    except ImportError as exc:
+        raise ServiceUnavailableError(
+            "Blockchain signing runtime is unavailable on this host.",
+            code="blockchain-runtime-unavailable",
+        ) from exc
+
+
+def _load_contract_logic_error() -> type[BaseException]:
+    """Return Web3 ContractLogicError when available."""
+    try:
+        from web3.exceptions import ContractLogicError
+
+        return ContractLogicError
+    except ImportError:
+        return RuntimeError
 
 _ABI_DIR = Path(__file__).resolve().parents[2] / "abis"
 
@@ -218,14 +242,16 @@ class ContractReadService:
 
     async def submit_merchant_charge(self, mandate_id: int, amount: int, private_key: str) -> str:
         """Simulate (`eth_call`), sign, and broadcast `RecurringAllowance.executeCharge`."""
-        account = Account.from_key(private_key)
+        account_cls = _load_eth_account()
+        account = account_cls.from_key(private_key)
+        logic_error_cls = _load_contract_logic_error()
 
         async def _call(w3: AsyncWeb3) -> str:
             c = self._contract(w3, "RecurringAllowance", self._settings.recurring_allowance_address)
             fn = c.functions.executeCharge(mandate_id, amount)
             try:
                 await fn.call({"from": account.address})
-            except ContractLogicError as exc:
+            except logic_error_cls as exc:
                 raise AppError(f"Mandate charge rejected by contract: {exc}", code="ContractRevert", status_code=400) from exc
 
             nonce = await w3.eth.get_transaction_count(account.address, "pending")

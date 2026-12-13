@@ -1,6 +1,7 @@
 # Secrets — never commit private keys or API keys
 .env
 .env.*
+env.env
 !.env.example
 .envrc
 *.pem
@@ -30,3 +31,5 @@ npm-debug.log*
 contracts/lib/
 .env
 .env.*
+env.env
+!.env.example

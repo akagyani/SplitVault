@@ -2,8 +2,7 @@
 
 from decimal import Decimal
 import time
-
-from eth_account import Account
+from typing import Any
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, RateLimitError, ServiceUnavailableError
@@ -12,6 +11,18 @@ from app.core.security import hash_request_payload, normalize_address
 from app.models.operations import MerchantChargeJob, TxReceipt
 from app.repositories.vault_repo import VaultRepository
 from app.services.blockchain.contracts import ContractReadService
+
+
+def _load_eth_account() -> Any:
+    try:
+        from eth_account import Account
+
+        return Account
+    except ImportError as exc:
+        raise ServiceUnavailableError(
+            "Blockchain signing runtime is unavailable on this host.",
+            code="blockchain-runtime-unavailable",
+        ) from exc
 
 logger = get_logger(__name__)
 
@@ -66,7 +77,8 @@ class MerchantPaymentService:
         if not allowed:
             raise RateLimitError("Too many charge attempts. Wait a minute and try again.")
 
-        merchant_addr = normalize_address(Account.from_key(raw_key).address)
+        account_cls = _load_eth_account()
+        merchant_addr = normalize_address(account_cls.from_key(raw_key).address)
         mandate = await self._contracts.get_mandate(mandate_id)
 
         # 1. Merchant payee authorization

@@ -1,18 +1,43 @@
 """AsyncWeb3 provider management with chain ID validation and retry/fallback."""
 
+from __future__ import annotations
+
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
-
-from web3 import AsyncHTTPProvider, AsyncWeb3
-from web3.exceptions import Web3Exception
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import ServiceUnavailableError
 from app.core.logging import get_logger
 
+if TYPE_CHECKING:
+    from web3 import AsyncWeb3
+
 logger = get_logger(__name__)
 T = TypeVar("T")
+
+
+def _load_web3_classes() -> tuple[Any, Any]:
+    """Import AsyncHTTPProvider and AsyncWeb3 lazily so Windows hosts without native _regex.pyd still boot."""
+    try:
+        from web3 import AsyncHTTPProvider, AsyncWeb3
+
+        return AsyncHTTPProvider, AsyncWeb3
+    except ImportError as exc:
+        raise ServiceUnavailableError(
+            "Blockchain RPC runtime is unavailable on this host.",
+            code="blockchain-runtime-unavailable",
+        ) from exc
+
+
+def _rpc_retry_exceptions() -> tuple[type[BaseException], ...]:
+    """Return Web3Exception (when available) alongside stdlib network exception types."""
+    try:
+        from web3.exceptions import Web3Exception
+
+        return (Web3Exception, TimeoutError, OSError)
+    except ImportError:
+        return (TimeoutError, OSError)
 
 
 class BlockchainProviderService:
@@ -25,6 +50,7 @@ class BlockchainProviderService:
         self._verified_chain = False
 
     def _build_w3(self, rpc_url: str) -> AsyncWeb3:
+        AsyncHTTPProvider, AsyncWeb3 = _load_web3_classes()
         provider = AsyncHTTPProvider(
             rpc_url,
             request_kwargs={"timeout": self._settings.rpc_timeout_seconds},
@@ -61,6 +87,7 @@ class BlockchainProviderService:
         if self.fallback is not None:
             clients.append(self.fallback)
 
+        retry_errors = _rpc_retry_exceptions()
         last_exc: Exception | None = None
         for client in clients:
             for attempt in range(3):
@@ -70,7 +97,7 @@ class BlockchainProviderService:
                     return await fn(client)
                 except ServiceUnavailableError:
                     raise
-                except (Web3Exception, TimeoutError, OSError) as exc:
+                except retry_errors as exc:
                     last_exc = exc
                     if attempt < 2:
                         await asyncio.sleep(0.25 * (2**attempt))

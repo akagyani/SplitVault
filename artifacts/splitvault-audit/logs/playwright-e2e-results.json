@@ -1,0 +1,129 @@
+{
+  "results": [
+    {
+      "id": "E2E-UI-01",
+      "phase": "Phase 6",
+      "name": "Landing page loads, displays hero and 3 feature pillars, zero overflow",
+      "status": "PASS",
+      "durationMs": 818,
+      "detail": "Landing rendered cleanly (Group splits, recurring dues, and mistak...)"
+    },
+    {
+      "id": "A11Y-01",
+      "phase": "Phase 7",
+      "name": "Landing page WCAG 2.1 AA accessibility scan",
+      "status": "PASS",
+      "durationMs": 293,
+      "detail": "0 WCAG 2.1 AA violations"
+    },
+    {
+      "id": "E2E-UI-02",
+      "phase": "Phase 6",
+      "name": "Sign in enters dashboard, claims $100 demo funds, shows receipt & cooldown",
+      "status": "PASS",
+      "durationMs": 1327,
+      "detail": "Signed in, $100.00 balance verified, cooldown active, Web2 comparison drawer tested"
+    },
+    {
+      "id": "A11Y-02",
+      "phase": "Phase 7",
+      "name": "Group Pools tab WCAG 2.1 AA scan",
+      "status": "PASS",
+      "durationMs": 255,
+      "detail": "0 WCAG 2.1 AA violations"
+    },
+    {
+      "id": "E2E-UI-A1",
+      "phase": "Phase 6",
+      "name": "Group Pools: create pool, pay share, cancel pool, claim refund (no duplicate)",
+      "status": "PASS",
+      "durationMs": 4379,
+      "detail": "Created pool, paid $50, cancelled, refunded to $100, duplicate button removed"
+    },
+    {
+      "id": "E2E-UI-A2",
+      "phase": "Phase 6",
+      "name": "Group Pools: create 1-split pool and auto-settle on target + expired pool refund",
+      "status": "PASS",
+      "durationMs": 6896,
+      "detail": "1-split pool auto-settled; 2-min pool expired after +10m skip and refunded"
+    },
+    {
+      "id": "E2E-UI-B1",
+      "phase": "Phase 6",
+      "name": "Mistake-proof send: send & undo, send & confirm now, send & fast-forward finalize",
+      "status": "PASS",
+      "durationMs": 5537,
+      "detail": "Undo restored $10, Confirm Now completed immediately, Skip+Finalize completed"
+    },
+    {
+      "id": "E2E-UI-C1",
+      "phase": "Phase 6",
+      "name": "Recurring: create mandate, charge, period lock, skip+next charge, revoke",
+      "status": "PASS",
+      "durationMs": 4817,
+      "detail": "Mandate charged twice across period boundary, revoked cleanly, receipts drawer & modal verified"
+    },
+    {
+      "id": "A11Y-03",
+      "phase": "Phase 7",
+      "name": "Keyboard ArrowRight switches tabs cleanly and Tab stays focused",
+      "status": "PASS",
+      "durationMs": 12,
+      "detail": "ArrowRight keyboard tab navigation verified"
+    },
+    {
+      "id": "E2E-RESP-01",
+      "phase": "Phase 6",
+      "name": "Tablet (768x1024) and Mobile (390x844) layouts have zero horizontal overflow",
+      "status": "PASS",
+      "durationMs": 829,
+      "detail": "Zero horizontal overflow at 768x1024 and 390x844"
+    },
+    {
+      "id": "E2E-RUNTIME-01",
+      "phase": "Phase 9",
+      "name": "Zero console errors, page errors, or unexpected 4xx/5xx responses",
+      "status": "PASS",
+      "durationMs": 0,
+      "detail": "0 console errors, 0 page errors, 0 failed network requests"
+    }
+  ],
+  "axeReports": [
+    {
+      "label": "landing",
+      "violations": []
+    },
+    {
+      "label": "web2-vs-web3-drawer",
+      "violations": []
+    },
+    {
+      "label": "group-pools-tab",
+      "violations": []
+    },
+    {
+      "label": "create-pool-modal",
+      "violations": []
+    },
+    {
+      "label": "reversible-send-tab",
+      "violations": []
+    },
+    {
+      "label": "recurring-tab",
+      "violations": []
+    },
+    {
+      "label": "receipts-drawer",
+      "violations": []
+    },
+    {
+      "label": "receipt-modal",
+      "violations": []
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": []
+}

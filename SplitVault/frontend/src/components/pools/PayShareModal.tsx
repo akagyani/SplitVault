@@ -5,12 +5,13 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Overlay } from "@/components/ui/Overlay";
+import { useDemoFaucet } from "@/hooks/useDemoFaucet";
 import { useNow } from "@/hooks/useNow";
 import { useSplitVault } from "@/hooks/useSplitVault";
 import { useTxRunner } from "@/hooks/useTxRunner";
 import { USDC_UNIT, formatUSDC, nowSeconds } from "@/lib/contracts";
 import { labelFor } from "@/lib/directory";
-import { formatDateTime } from "@/lib/format";
+import { formatClock, formatDateTime } from "@/lib/format";
 import { makeReceipt } from "@/lib/receipts";
 import type { PoolView } from "@/lib/types";
 
@@ -36,8 +37,9 @@ export function PayShareModal({ target, onClose }: { target: PayShareTarget | nu
 
 function PayShareBody({ target, onDone }: { target: PayShareTarget; onDone: () => void }) {
   const { pool, amount } = target;
-  const { usdcBalance, contributeToPool, claimDemoFaucet, userAddress } = useSplitVault();
+  const { usdcBalance, contributeToPool, userAddress } = useSplitVault();
   const { run, pendingKey, locked } = useTxRunner();
+  const faucet = useDemoFaucet();
   const now = useNow();
 
   const enough = usdcBalance >= amount;
@@ -78,14 +80,6 @@ function PayShareBody({ target, onDone }: { target: PayShareTarget; onDone: () =
       onSuccess: onDone,
     });
 
-  const getFunds = () =>
-    run(claimDemoFaucet, {
-      key: "faucet",
-      loading: "Adding $100 demo funds",
-      success: "$100.00 added to your balance",
-      failure: "Couldn't add demo funds",
-    });
-
   return (
     <div>
       <p className="mt-2 text-center font-display text-5xl leading-none font-semibold tabular-nums">
@@ -121,13 +115,13 @@ function PayShareBody({ target, onDone }: { target: PayShareTarget; onDone: () =
             variant="dark"
             fullWidth
             className="mt-3"
-            loading={pendingKey === "faucet"}
-            disabled={locked && pendingKey !== "faucet"}
-            onClick={getFunds}
+            loading={faucet.loading}
+            disabled={(faucet.locked && !faucet.loading) || faucet.cooling}
+            onClick={faucet.claim}
             icon={<Droplets aria-hidden className="size-4" />}
             data-autofocus=""
           >
-            Get {formatUSDC(100n * USDC_UNIT)} Demo Funds
+            {faucet.cooling ? `Next claim in ${formatClock(faucet.cooldown)}` : `Get ${formatUSDC(100n * USDC_UNIT)} Demo Funds`}
           </Button>
         </div>
       )}

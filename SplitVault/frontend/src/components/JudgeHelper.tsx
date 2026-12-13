@@ -66,10 +66,14 @@ export function JudgeHelper({ activeTab, onGoToTab }: JudgeHelperProps) {
   const faucet = useDemoFaucet();
   const { copied, copy } = useCopy();
 
-  const [open, setOpen] = useState(readOpen);
+  const [open, setOpen] = useState(true);
   const [compareOpen, setCompareOpen] = useState(false);
   const headingId = useId();
   const panelId = useId();
+
+  useEffect(() => {
+    setOpen(readOpen());
+  }, []);
 
   const toggle = () => {
     const next = !open;
