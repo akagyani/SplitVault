@@ -5,6 +5,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)](SplitVault/frontend/)
 [![Solidity](https://img.shields.io/badge/Solidity-Foundry-363636?logo=solidity)](SplitVault/contracts/)
 [![Backend CI](https://github.com/akagyani/SplitVault/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/backend-tests.yml)
+[![Smart Contract CI](https://github.com/akagyani/SplitVault/actions/workflows/contracts-ci.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/contracts-ci.yml)
 
 SplitVault was built for **CODE RELAY 5.0's Web3 track**. The prototype demonstrates what payment experiences can look like when programmable smart contracts handle escrow and allowances while embedded wallets lower onboarding friction.
 
@@ -34,10 +35,15 @@ Visit `http://localhost:3000`. With required live configuration omitted, the fro
 To explore the Foundry contracts:
 
 ```bash
-cd ../contracts
+cd SplitVault/contracts
+# Only needed when the ignored lib/ dependencies are not already installed:
+forge install --no-git foundry-rs/forge-std@f3dae6e6ee381f25eb6a246f7da9b85c91a68219 OpenZeppelin/openzeppelin-contracts@cab19933c33c2ad1d4c7a84864a3601dddfd16f3
 forge build
-forge test
+forge test -vvv
+forge fmt --check
 ```
+
+These build, unit-test, and formatting checks run in Smart Contract CI for pushes to `main`, pull requests that touch contract files, and manual dispatch. They need no `.env`, RPC endpoint, wallet key, or API token; deployment scripts are not run by CI.
 
 For backend development, from the **repository root**:
 
@@ -84,7 +90,7 @@ flowchart LR
 
 ## Tests and reliability
 
-The backend test/dependency-audit workflow succeeded in the most recent run inspected on December 13, 2026. The Foundry contracts also include a test suite; run `forge test` locally or add smart-contract CI before claiming a complete green build.
+The backend test/dependency-audit workflow and smart-contract build/test/format checks run independently. Check their latest GitHub Actions runs for current results; a configured workflow is not by itself evidence of a successful run.
 
 ## Security notes
 
@@ -97,7 +103,7 @@ The backend test/dependency-audit workflow succeeded in the most recent run insp
 ## Roadmap
 
 - [ ] Publish verified public demo and screenshots.
-- [ ] Add Foundry smart-contract and frontend build CI.
+- [ ] Add frontend build CI.
 - [ ] Publish testnet contract addresses, deployment reproducibility and a demo walkthrough.
 - [ ] Add wallet/provider integration tests and accessible error states.
 - [ ] Provide contribution guidelines, issue templates and explicit licensing.
