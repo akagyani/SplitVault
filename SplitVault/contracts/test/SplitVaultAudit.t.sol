@@ -636,11 +636,7 @@ contract SplitVaultInvariantTest is StdInvariant, Test {
     function invariant_groupPoolConservation() public view {
         uint256 paidOut = handler.ghostPoolPaidOutToVendor() + handler.ghostPoolRefunded();
         assertLe(paidOut, handler.ghostPoolDeposited(), "payout exceeds deposits");
-        assertEq(
-            usdc.balanceOf(address(pool)),
-            handler.ghostPoolDeposited() - paidOut,
-            "pool escrow balance mismatch"
-        );
+        assertEq(usdc.balanceOf(address(pool)), handler.ghostPoolDeposited() - paidOut, "pool escrow balance mismatch");
         assertEq(usdc.balanceOf(handler.vendor()), handler.ghostPoolPaidOutToVendor(), "vendor payout mismatch");
     }
 
