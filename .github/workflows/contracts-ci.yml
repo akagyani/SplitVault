@@ -1,0 +1,62 @@
+name: Smart Contract CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "SplitVault/contracts/**"
+      - ".github/workflows/contracts-ci.yml"
+  pull_request:
+    paths:
+      - "SplitVault/contracts/**"
+      - ".github/workflows/contracts-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundry:
+    name: Build, test, and format contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: SplitVault/contracts
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+
+      - name: Cache pinned Foundry dependencies
+        id: foundry-dependencies
+        uses: actions/cache@v4
+        with:
+          path: SplitVault/contracts/lib
+          key: ${{ runner.os }}-foundry-deps-${{ hashFiles('SplitVault/contracts/foundry.toml') }}-forge-std-f3dae6e6ee381f25eb6a246f7da9b85c91a68219-openzeppelin-cab19933c33c2ad1d4c7a84864a3601dddfd16f3
+
+      - name: Install Foundry dependencies
+        if: steps.foundry-dependencies.outputs.cache-hit != 'true'
+        run: >-
+          forge install --no-git
+          foundry-rs/forge-std@f3dae6e6ee381f25eb6a246f7da9b85c91a68219
+          OpenZeppelin/openzeppelin-contracts@cab19933c33c2ad1d4c7a84864a3601dddfd16f3
+
+      - name: Build contracts
+        run: forge build
+
+      - name: Run Foundry tests
+        run: forge test -vvv
+
+      - name: Check Solidity formatting
+        run: forge fmt --check
