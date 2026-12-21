@@ -643,11 +643,7 @@ contract SplitVaultInvariantTest is StdInvariant, Test {
     function invariant_reversibleTransferConservation() public view {
         uint256 settled = handler.ghostRevRefunded() + handler.ghostRevFinalized();
         assertLe(settled, handler.ghostRevLocked(), "settled exceeds locked");
-        assertEq(
-            usdc.balanceOf(address(rev)),
-            handler.ghostRevLocked() - settled,
-            "reversible escrow balance mismatch"
-        );
+        assertEq(usdc.balanceOf(address(rev)), handler.ghostRevLocked() - settled, "reversible escrow balance mismatch");
     }
 
     function invariant_recurringAllowanceHoldsNoFundsAndNeverChargesAfterRevoke() public view {
