@@ -6,6 +6,7 @@
 [![Solidity](https://img.shields.io/badge/Solidity-Foundry-363636?logo=solidity)](SplitVault/contracts/)
 [![Backend CI](https://github.com/akagyani/SplitVault/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/backend-tests.yml)
 [![Smart Contract CI](https://github.com/akagyani/SplitVault/actions/workflows/contracts-ci.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/contracts-ci.yml)
+[![Frontend CI](https://github.com/akagyani/SplitVault/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/frontend-ci.yml)
 
 SplitVault was built for **CODE RELAY 5.0's Web3 track**. The prototype demonstrates what payment experiences can look like when programmable smart contracts handle escrow and allowances while embedded wallets lower onboarding friction.
 
@@ -21,7 +22,7 @@ SplitVault was built for **CODE RELAY 5.0's Web3 track**. The prototype demonstr
 
 ## Try it locally
 
-**Requirements:** Node.js 20+, npm, and Foundry if running or deploying contracts. For full testnet interaction, configure Privy and Base Sepolia RPC endpoints.
+**Requirements:** Node.js 22 (the CI version), npm, and Foundry if running or deploying contracts. For full testnet interaction, configure Privy and Base Sepolia RPC endpoints.
 
 ```bash
 git clone https://github.com/akagyani/SplitVault.git
@@ -43,7 +44,7 @@ forge test -vvv
 forge fmt --check
 ```
 
-These build, unit-test, and formatting checks run in Smart Contract CI for pushes to `main`, pull requests that touch contract files, and manual dispatch. They need no `.env`, RPC endpoint, wallet key, or API token; deployment scripts are not run by CI.
+These build, unit-test, and formatting checks run in Smart Contract CI for contract-related pushes to `main`, every pull request targeting `main`, and manual dispatch. They need no `.env`, RPC endpoint, wallet key, or API token; deployment scripts are not run by CI.
 
 For backend development, from the **repository root**:
 
@@ -90,7 +91,9 @@ flowchart LR
 
 ## Tests and reliability
 
-The backend test/dependency-audit workflow and smart-contract build/test/format checks run independently. Check their latest GitHub Actions runs for current results; a configured workflow is not by itself evidence of a successful run.
+Pull requests targeting `main` run three independent component checks: backend tests and pip-audit, Foundry build/test/format, and frontend lint/typecheck/production build. The Dependency Review workflow checks newly introduced high/critical dependency vulnerabilities. Dependency Review requires GitHub's dependency graph to be enabled.
+
+Frontend npm audit is initially report-only: review its logs and warnings separately, and address confirmed advisories before release. Dependabot is configured for weekly npm, Python, and GitHub Actions updates. Backend and frontend audits also run weekly. No wallet keys or live RPC configuration are required by these workflows. Check the latest GitHub Actions runs for actual results.
 
 ## Security notes
 
@@ -103,7 +106,8 @@ The backend test/dependency-audit workflow and smart-contract build/test/format 
 ## Roadmap
 
 - [ ] Publish verified public demo and screenshots.
-- [ ] Add frontend build CI.
+- [x] Configure frontend build CI and dependency review.
+- [ ] Triage frontend dependency audit findings and enforce the audit gate.
 - [ ] Publish testnet contract addresses, deployment reproducibility and a demo walkthrough.
 - [ ] Add wallet/provider integration tests and accessible error states.
 - [ ] Provide contribution guidelines, issue templates and explicit licensing.

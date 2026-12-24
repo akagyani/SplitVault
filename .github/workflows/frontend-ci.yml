@@ -1,0 +1,72 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "SplitVault/frontend/**"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-checks:
+    name: Frontend lint, typecheck, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        working-directory: SplitVault/frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: SplitVault/frontend/package-lock.json
+
+      - name: Install locked dependencies
+        id: install
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Check TypeScript
+        run: npx --no-install tsc --noEmit
+
+      - name: Build production frontend
+        run: npm run build
+
+      # Initial baseline: report findings without representing a successful build as a clean audit.
+      # Dependency Review separately blocks newly introduced high/critical findings on PRs.
+      - name: Audit npm dependencies (report only)
+        id: npm-audit
+        if: always() && steps.install.outcome == 'success'
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+      - name: Record audit warning
+        if: always() && steps.npm-audit.outcome == 'failure'
+        run: |
+          echo "::warning::npm audit returned a nonzero result. Review the audit step logs before release."
+          echo "### npm audit needs review" >> "$GITHUB_STEP_SUMMARY"
+          echo "The report-only audit did not succeed. Review advisories or registry errors; a passing build does not mean dependencies are vulnerability-free." >> "$GITHUB_STEP_SUMMARY"
