@@ -25,7 +25,11 @@
   },
   "overrides": {
     "postcss": "^8.5.35",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "es-toolkit": "1.53.1",
+    "@reown/appkit": {
+      "semver": "7.8.6"
+    }
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
