@@ -1,0 +1,27 @@
+# Changelog
+
+Notable repository changes are recorded here. SplitVault is a testnet research prototype; entries below are not claims of a production release or an independent security audit.
+
+## Unreleased
+
+### Added
+- Repository-level ignore rules for environment secrets and generated artifacts.
+- Foundry build, test and formatting CI.
+- Frontend lint, TypeScript and production build CI.
+- GitHub Dependency Review workflow and weekly Dependabot configuration.
+- Security disclosure policy, contribution guide, code of conduct and project templates.
+
+### Changed
+- Merchant demo requests now require a verified Privy session and subscription ownership.
+- Live merchant signing is handled by the authenticated FastAPI service; standalone frontend live signing is disabled.
+- Merchant rate-limit and idempotency records use authenticated caller identity.
+- All component CI checks run on pull requests targeting main.
+
+### Removed
+- Tracked Python bytecode, cache files and generated package metadata.
+- The broken README screenshot placeholder.
+
+### Known limitations
+- Dependency Review configuration/access and existing npm advisories require follow-up.
+- Live Privy/FastAPI testnet integration and concurrent payment handling still need validation.
+- The contracts have not been independently audited.

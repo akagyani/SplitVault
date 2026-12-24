@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a reproducible non-security bug in SplitVault.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "For security vulnerabilities, use SECURITY.md and private reporting. Never include private keys, tokens, seed phrases or personal information."
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Frontend
+        - Backend API or indexer
+        - Solidity contracts
+        - Documentation or setup
+        - CI or tooling
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Environment
+      options:
+        - Offline demo
+        - Base Sepolia testnet
+        - Local development or CI
+        - Not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the relevant commit or branch and software versions.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized logs or screenshots
+      description: Only public testnet transaction hashes or addresses, if relevant.

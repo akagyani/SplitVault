@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/akagyani/SplitVault/security
+    about: Use the repository security policy and private reporting rather than public issues.
