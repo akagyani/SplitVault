@@ -47,7 +47,6 @@ class BlockchainProviderService:
         self._settings = settings or get_settings()
         self._primary_w3 = web3_client
         self._fallback_w3: AsyncWeb3 | None = None
-        self._verified_chain = False
 
     def _build_w3(self, rpc_url: str) -> AsyncWeb3:
         AsyncHTTPProvider, AsyncWeb3 = _load_web3_classes()
@@ -78,7 +77,6 @@ class BlockchainProviderService:
                 f"RPC chain mismatch: expected {self._settings.chain_id}, got {chain_id}.",
                 code="rpc-chain-mismatch",
             )
-        self._verified_chain = True
         return int(chain_id)
 
     async def execute(self, fn: Callable[[AsyncWeb3], Awaitable[T]]) -> T:
@@ -92,8 +90,8 @@ class BlockchainProviderService:
         for client in clients:
             for attempt in range(3):
                 try:
-                    if not self._verified_chain:
-                        await self.assert_chain_id(client)
+                    # Validate the actual RPC client, including after fallback.
+                    await self.assert_chain_id(client)
                     return await fn(client)
                 except ServiceUnavailableError:
                     raise
@@ -101,6 +99,6 @@ class BlockchainProviderService:
                     last_exc = exc
                     if attempt < 2:
                         await asyncio.sleep(0.25 * (2**attempt))
-                    logger.warning("rpc_call_retry", attempt=attempt + 1, error=str(exc))
+                    logger.warning("rpc_call_retry", attempt=attempt + 1, error_type=type(exc).__name__)
 
         raise ServiceUnavailableError("Base Sepolia RPC is temporarily unavailable.", code="rpc-unavailable") from last_exc

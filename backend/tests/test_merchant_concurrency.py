@@ -13,6 +13,9 @@ from app.db.base import Base
 from app.models.operations import MerchantChargeJob, RateLimit
 from app.repositories.vault_repo import VaultRepository
 
+SIGNER = "0x" + "a" * 40
+OTHER_SIGNER = "0x" + "b" * 40
+
 
 @pytest.fixture
 async def session_factory(tmp_path: Path):
@@ -29,7 +32,7 @@ async def session_factory(tmp_path: Path):
 async def test_concurrent_reservation_accepts_only_one_job(session_factory) -> None:
     async def reserve():
         async with session_factory() as session:
-            job = await VaultRepository(session).reserve_merchant_job(mandate_id=7, amount=Decimal(10))
+            job = await VaultRepository(session).reserve_merchant_job(mandate_id=7, amount=Decimal(10), signer_address=SIGNER)
             return job is not None
 
     assert sum(await asyncio.gather(*(reserve() for _ in range(6)))) == 1
@@ -44,6 +47,7 @@ async def test_old_unresolved_job_remains_reserved_and_terminal_job_releases(ses
             mandate_id=7,
             amount=Decimal(10),
             status="SUBMITTED",
+            signer_address=SIGNER,
             created_at=datetime.now(timezone.utc) - timedelta(days=1),
         )
         session.add(job)
@@ -53,12 +57,27 @@ async def test_old_unresolved_job_remains_reserved_and_terminal_job_releases(ses
     async with session_factory() as session:
         repo = VaultRepository(session)
         assert await repo.has_inflight_merchant_job(7)
-        assert await repo.reserve_merchant_job(mandate_id=7, amount=Decimal(10)) is None
-        # Different mandates have independent reservations.
-        assert await repo.reserve_merchant_job(mandate_id=8, amount=Decimal(10)) is not None
+        assert await repo.reserve_merchant_job(mandate_id=7, amount=Decimal(10), signer_address=SIGNER) is None
+        # Different mandates using the same signing account must not overlap.
+        assert await repo.reserve_merchant_job(mandate_id=8, amount=Decimal(10), signer_address=SIGNER) is None
+        # An independent signer can handle another mandate.
+        assert await repo.reserve_merchant_job(
+            mandate_id=8, amount=Decimal(10), signer_address=OTHER_SIGNER
+        ) is not None
         # A known terminal outcome releases the first mandate.
         await repo.update_merchant_job(job_id, status="CONFIRMED")
-        assert await repo.reserve_merchant_job(mandate_id=7, amount=Decimal(10)) is not None
+        assert await repo.reserve_merchant_job(mandate_id=7, amount=Decimal(10), signer_address=SIGNER) is not None
+
+
+async def test_concurrent_different_mandates_share_signer_reservation(session_factory) -> None:
+    async def reserve(mandate_id: int):
+        async with session_factory() as session:
+            job = await VaultRepository(session).reserve_merchant_job(
+                mandate_id=mandate_id, amount=Decimal(10), signer_address=SIGNER
+            )
+            return job is not None
+
+    assert sum(await asyncio.gather(*(reserve(i) for i in range(1, 7)))) == 1
 
 
 async def test_concurrent_rate_limit_cannot_exceed_budget(session_factory) -> None:

@@ -151,29 +151,52 @@ class MerchantPaymentService:
             mandate_id=mandate_id,
             requested_by_user_id=requested_by_user_id,
             amount=Decimal(charge_amount),
+            signer_address=merchant_addr,
         )
         if job is None:
             raise ConflictError(
-                "A charge for this subscription is already in progress or awaiting reconciliation.",
+                "A charge for this subscription or signing account is already in progress or awaiting reconciliation.",
                 code="duplicate-transaction",
             )
 
         job_id = job.id
         logger.info("merchant_charge_pending", job_id=job_id, mandate_id=mandate_id, amount=str(charge_amount))
 
-        # A failed RPC response is not proof that broadcast did not happen.
+        # Recheck an idempotency result after acquiring the reservation.
+        if idempotency_key:
+            cached = await self._repo.get_idempotency(scope, idempotency_key)
+            if cached is not None:
+                await self._repo.update_merchant_job(job_id, status="FAILED", error_code="not-broadcast")
+                if cached.request_hash != req_hash:
+                    raise ConflictError("Idempotency-Key reused with different payload.")
+                return cached.response_status, dict(cached.response_body)
+
+        # Preparation performs no broadcast, so a known preparation failure is safe to release.
         try:
-            tx_hash = await self._contracts.submit_merchant_charge(mandate_id, charge_amount, raw_key)
+            signed = await self._contracts.prepare_merchant_charge(mandate_id, charge_amount, raw_key)
         except AppError as exc:
-            await self._repo.update_merchant_job(job_id, status="PENDING", error_code=exc.code)
+            await self._repo.update_merchant_job(job_id, status="FAILED", error_code=exc.code)
+            raise
+
+        # Persist transaction identity BEFORE sending anything over the network.
+        # SUBMITTED means broadcast may have happened, not proof of node acceptance.
+        tx_hash = signed.tx_hash
+        await self._repo.update_merchant_job(
+            job_id, status="SUBMITTED", tx_hash=tx_hash, signer_nonce=signed.nonce
+        )
+        try:
+            await self._contracts.broadcast_merchant_charge(signed)
+        except AppError as exc:
+            await self._repo.update_merchant_job(job_id, status="SUBMITTED", error_code=exc.code)
             logger.warning("merchant_charge_needs_reconciliation", job_id=job_id, mandate_id=mandate_id, code=exc.code)
             raise
 
-        await self._repo.update_merchant_job(job_id, status="SUBMITTED", tx_hash=tx_hash)
         logger.info("merchant_charge_submitted", job_id=job_id, mandate_id=mandate_id, tx_hash=tx_hash)
 
         try:
-            confirmation = await self._contracts.wait_merchant_charge_confirmation(tx_hash)
+            confirmation = await self._contracts.wait_merchant_charge_confirmation(
+                tx_hash, mandate_id=mandate_id, amount=charge_amount, payer=payer, payee=merchant_addr
+            )
         except AppError as exc:
             # Only an explicitly reverted receipt is a known failed onchain transaction.
             status = "FAILED" if exc.code == "tx-reverted" else "SUBMITTED"

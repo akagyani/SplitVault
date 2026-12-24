@@ -6,7 +6,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 import pytest
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError
@@ -37,6 +37,10 @@ def test_alembic_upgrade_from_empty_database(tmp_path: Path, monkeypatch: pytest
     tables = set(inspector.get_table_names())
     indexes = inspector.get_indexes("merchant_charge_jobs")
     assert any(i["name"] == "uq_merchant_charge_job_inflight" and i["unique"] for i in indexes)
+    assert any(i["name"] == "uq_merchant_charge_signer_inflight" and i["unique"] for i in indexes)
+    assert {"signer_address", "signer_nonce"}.issubset(
+        {column["name"] for column in inspector.get_columns("merchant_charge_jobs")}
+    )
     engine.dispose()
     get_settings.cache_clear()
 
@@ -55,6 +59,36 @@ def test_alembic_upgrade_from_empty_database(tmp_path: Path, monkeypatch: pytest
         "rate_limits",
         "merchant_charge_jobs",
     }.issubset(tables)
+
+
+def test_signer_migration_refuses_unresolved_legacy_jobs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db_file = tmp_path / "legacy_jobs.db"
+    sync_url = f"sqlite:///{db_file}"
+    async_url = f"sqlite+aiosqlite:///{db_file}"
+    monkeypatch.setenv("DATABASE_URL", async_url)
+    monkeypatch.setenv("DATABASE_DIRECT_URL", async_url)
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    engine = create_engine(sync_url)
+    try:
+        cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        cfg.set_main_option("sqlalchemy.url", async_url)
+        command.upgrade(cfg, "0002_atomic_merchant_jobs")
+        with engine.begin() as conn:
+            conn.execute(text(
+                "INSERT INTO merchant_charge_jobs (id, mandate_id, amount, status, created_at) "
+                "VALUES ('legacy-job', 1, 10, 'PENDING', CURRENT_TIMESTAMP)"
+            ))
+        with pytest.raises(RuntimeError, match="Unresolved merchant jobs exist"):
+            command.upgrade(cfg, "head")
+        with engine.connect() as conn:
+            assert conn.execute(text(
+                "SELECT status FROM merchant_charge_jobs WHERE id = 'legacy-job'"
+            )).scalar_one() == "PENDING"
+    finally:
+        engine.dispose()
+        get_settings.cache_clear()
 
 
 async def test_identity_repo_supports_multiple_wallets(db_session: AsyncSession) -> None:

@@ -14,6 +14,7 @@ from app.core.exceptions import AppError, ConflictError, ServiceUnavailableError
 from app.models.operations import IndexedEvent, MerchantChargeJob
 from app.models.vault import Mandate, Pool, Transfer
 from app.repositories.vault_repo import VaultRepository
+from app.services.blockchain.contracts import SignedMerchantCharge
 from app.services.merchant.merchant_service import MerchantPaymentService
 from app.workers.indexer import index_once
 
@@ -51,7 +52,8 @@ async def test_authorized_merchant_charge_lifecycle_and_receipt(
     contracts.get_mandate = AsyncMock(return_value=_base_mandate(payer, merchant_addr))
     contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
     contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
-    contracts.submit_merchant_charge = AsyncMock(return_value=tx_hash)
+    contracts.prepare_merchant_charge = AsyncMock(return_value=SignedMerchantCharge(tx_hash, 1, b"test-signed-bytes"))
+    contracts.broadcast_merchant_charge = AsyncMock()
     contracts.wait_merchant_charge_confirmation = AsyncMock(
         return_value={"tx_hash": tx_hash, "block_number": 500, "charged_at": 1700000100, "amount": 15_000_000}
     )
@@ -137,7 +139,8 @@ async def test_replayed_request_uses_idempotency_cache(db_session: AsyncSession,
     contracts.get_mandate = AsyncMock(return_value=_base_mandate("0x1111111111111111111111111111111111111111", merchant_addr))
     contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
     contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
-    contracts.submit_merchant_charge = AsyncMock(return_value=tx_hash)
+    contracts.prepare_merchant_charge = AsyncMock(return_value=SignedMerchantCharge(tx_hash, 1, b"test-signed-bytes"))
+    contracts.broadcast_merchant_charge = AsyncMock()
     contracts.wait_merchant_charge_confirmation = AsyncMock(
         return_value={"tx_hash": tx_hash, "block_number": 501, "charged_at": 1700000100, "amount": 15_000_000}
     )
@@ -149,12 +152,12 @@ async def test_replayed_request_uses_idempotency_cache(db_session: AsyncSession,
     )
     assert status2 == 200
     assert body2 == {"hash": tx_hash}
-    assert contracts.submit_merchant_charge.await_count == 1
+    assert contracts.broadcast_merchant_charge.await_count == 1
 
 
 async def test_duplicate_inflight_transaction_rejected(db_session: AsyncSession, test_settings: Settings) -> None:
     cfg, merchant_addr = _merchant_settings(test_settings)
-    db_session.add(MerchantChargeJob(mandate_id=1, amount=Decimal(15_000_000), status="SUBMITTED"))
+    db_session.add(MerchantChargeJob(mandate_id=1, amount=Decimal(15_000_000), status="SUBMITTED", signer_address=merchant_addr))
     await db_session.commit()
 
     contracts = MagicMock()
@@ -187,7 +190,10 @@ async def test_rpc_outage_and_confirmation_error_preserves_correct_state(
     contracts.get_mandate = AsyncMock(return_value=_base_mandate("0x1111111111111111111111111111111111111111", merchant_addr))
     contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
     contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
-    contracts.submit_merchant_charge = AsyncMock(return_value="0x" + "d" * 64)
+    contracts.prepare_merchant_charge = AsyncMock(
+        return_value=SignedMerchantCharge("0x" + "d" * 64, 1, b"test-signed-bytes")
+    )
+    contracts.broadcast_merchant_charge = AsyncMock()
     contracts.wait_merchant_charge_confirmation = AsyncMock(
         side_effect=AppError("Confirmation error", code=error_code, status_code=502)
     )
@@ -206,7 +212,7 @@ async def test_rpc_outage_and_confirmation_error_preserves_correct_state(
                 verified_wallets=["0x1111111111111111111111111111111111111111"],
                 rate_limit_key="u1",
             )
-        assert contracts.submit_merchant_charge.await_count == 1
+        assert contracts.broadcast_merchant_charge.await_count == 1
 
 
 async def test_uncertain_submission_keeps_reservation(db_session: AsyncSession, test_settings: Settings) -> None:
@@ -216,9 +222,18 @@ async def test_uncertain_submission_keeps_reservation(db_session: AsyncSession, 
     contracts.get_mandate = AsyncMock(return_value=_base_mandate(payer, merchant_addr))
     contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
     contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
-    contracts.submit_merchant_charge = AsyncMock(
-        side_effect=ServiceUnavailableError("RPC unavailable", code="rpc-unavailable")
-    )
+    signed = SignedMerchantCharge("0x" + "e" * 64, 9, b"test-signed-bytes")
+    contracts.prepare_merchant_charge = AsyncMock(return_value=signed)
+
+    async def fail_after_possible_send(prepared):
+        job = (await db_session.execute(select(MerchantChargeJob))).scalar_one()
+        assert prepared == signed
+        assert job.status == "SUBMITTED"
+        assert job.tx_hash == signed.tx_hash
+        assert job.signer_nonce == 9
+        raise ServiceUnavailableError("RPC unavailable", code="rpc-unavailable")
+
+    contracts.broadcast_merchant_charge = AsyncMock(side_effect=fail_after_possible_send)
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
 
     with pytest.raises(ServiceUnavailableError):
@@ -227,14 +242,44 @@ async def test_uncertain_submission_keeps_reservation(db_session: AsyncSession, 
         )
 
     job = (await db_session.execute(select(MerchantChargeJob))).scalar_one()
-    assert job.status == "PENDING"
+    assert job.status == "SUBMITTED"
+    assert job.tx_hash == signed.tx_hash
+    assert job.signer_nonce == 9
     assert job.error_code == "rpc-unavailable"
 
     with pytest.raises(ConflictError):
         await svc.execute_demo_charge(
             mandate_id=1, amount=None, verified_wallets=[payer], rate_limit_key="u1"
         )
-    assert contracts.submit_merchant_charge.await_count == 1
+    assert contracts.broadcast_merchant_charge.await_count == 1
+
+
+async def test_known_preparation_failure_releases_signer(db_session: AsyncSession, test_settings: Settings) -> None:
+    cfg, merchant_addr = _merchant_settings(test_settings)
+    payer = "0x1111111111111111111111111111111111111111"
+    contracts = MagicMock()
+    contracts.get_mandate = AsyncMock(return_value=_base_mandate(payer, merchant_addr))
+    contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
+    contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
+    contracts.prepare_merchant_charge = AsyncMock(
+        side_effect=ServiceUnavailableError("RPC unavailable", code="rpc-unavailable")
+    )
+    contracts.broadcast_merchant_charge = AsyncMock()
+    repo = VaultRepository(db_session)
+    svc = MerchantPaymentService(repo, contracts, cfg)
+
+    with pytest.raises(ServiceUnavailableError):
+        await svc.execute_demo_charge(
+            mandate_id=1, amount=None, verified_wallets=[payer], rate_limit_key="u1"
+        )
+
+    job = (await db_session.execute(select(MerchantChargeJob))).scalar_one()
+    assert job.status == "FAILED"
+    assert job.tx_hash is None
+    contracts.broadcast_merchant_charge.assert_not_awaited()
+    assert await repo.reserve_merchant_job(
+        mandate_id=1, amount=Decimal(1), signer_address=merchant_addr
+    ) is not None
 
 
 async def test_event_indexer_indexes_all_4_contracts_and_deduplicates(

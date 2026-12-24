@@ -19,6 +19,7 @@ from app.main import create_app
 from app.models.operations import MerchantChargeJob
 from app.models.vault import Mandate, Pool, PoolContribution, Transfer
 from app.services.auth.privy_service import AuthenticatedIdentity
+from app.services.blockchain.contracts import SignedMerchantCharge
 
 
 @pytest.fixture
@@ -67,7 +68,10 @@ async def api_client(db_session: AsyncSession, test_settings: Settings) -> Async
             "active": True,
         }
     )
-    mock_contracts.submit_merchant_charge = AsyncMock(return_value="0x" + "c" * 64)
+    mock_contracts.prepare_merchant_charge = AsyncMock(
+        return_value=SignedMerchantCharge("0x" + "c" * 64, 1, b"test-signed-bytes")
+    )
+    mock_contracts.broadcast_merchant_charge = AsyncMock()
     mock_contracts.wait_merchant_charge_confirmation = AsyncMock(
         return_value={"tx_hash": "0x" + "c" * 64, "block_number": 12346, "charged_at": 1700000000, "amount": 15_000_000}
     )
