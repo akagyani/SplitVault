@@ -39,7 +39,7 @@ export function ReceiptsDrawer() {
       onClose={() => setDrawerOpen(false)}
       variant="drawer"
       title="Receipts"
-      description="Every payment you make here, with proof you can verify on BaseScan."
+      description="Receipts saved in this browser. Demo receipts reset on reload; blockchain links appear when available."
     >
       {receipts.length === 0 ? (
         <EmptyState icon={<ReceiptIcon aria-hidden className="size-6" />} title="No receipts yet" className="mt-2">

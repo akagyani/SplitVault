@@ -103,7 +103,7 @@ function PayShareBody({ target, onDone }: { target: PayShareTarget; onDone: () =
       </div>
 
       {enough ? (
-        <Button size="lg" fullWidth className="mt-4" loading={pendingKey === "pay"} disabled={locked && pendingKey !== "pay"} onClick={pay} data-autofocus="">
+        <Button size="lg" fullWidth className="mt-4" loading={pendingKey === "pay"} disabled={locked && pendingKey !== "pay"} onClick={pay}>
           Pay {formatUSDC(amount)}
         </Button>
       ) : (

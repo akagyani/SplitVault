@@ -14,14 +14,14 @@ import { formatClock } from "@/lib/format";
 
 /** Logo and network status always; balance, faucet and account controls once signed in. */
 export function Navbar() {
-  const { authenticated } = useSplitVault();
+  const { authenticated, mode } = useSplitVault();
 
   return (
     <header className="relative z-30 border-b border-line bg-surface/90 backdrop-blur sm:sticky sm:top-0">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 sm:px-6">
-        <div className="order-1 mr-auto flex min-w-0 items-center gap-3">
+        <div className="order-1 mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
           <Logo />
-          <NetworkPill />
+          <NetworkPill demo={mode === "demo"} />
         </div>
         {authenticated ? (
           <>
@@ -34,15 +34,15 @@ export function Navbar() {
   );
 }
 
-function NetworkPill() {
+function NetworkPill({ demo }: { demo: boolean }) {
   return (
     <span
-      title="Base Sepolia Testnet"
+      title={demo ? "Local simulation, not connected to a blockchain" : "Base Sepolia Testnet"}
       className="inline-flex items-center gap-2 rounded-full border border-line bg-canvas px-2.5 py-1.5 text-xs font-medium text-ink-soft"
     >
       <span aria-hidden className="size-2 rounded-full bg-patina" />
-      <span className="sm:hidden">Testnet</span>
-      <span className="hidden sm:inline">Base Sepolia Testnet</span>
+      <span className="sm:hidden">{demo ? "Demo mode" : "Testnet"}</span>
+      <span className="hidden sm:inline">{demo ? "Local demo" : "Base Sepolia Testnet"}</span>
     </span>
   );
 }
@@ -54,13 +54,13 @@ function MoneyControls() {
   const { claim: getFunds, loading, locked, cooling, cooldown } = useDemoFaucet();
 
   return (
-    <div className="order-3 flex w-full items-center gap-2 sm:justify-end xl:order-2 xl:w-auto">
+    <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:justify-end xl:order-2 xl:w-auto">
       <div
-        className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-sunken px-3 text-sm font-semibold tabular-nums sm:h-11 sm:px-4 sm:text-[15px]"
+        className="inline-flex min-h-10 max-w-full min-w-0 items-center gap-2 rounded-full bg-sunken px-3 text-sm font-semibold tabular-nums sm:min-h-11 sm:px-4 sm:text-[15px]"
         aria-label={`Balance ${formatUSDC(usdcBalance)} USDC`}
       >
-        <Coins aria-hidden className="size-4 text-patina" />
-        <span>
+        <Coins aria-hidden className="size-4 shrink-0 text-patina" />
+        <span className="min-w-0 break-all">
           {formatUSDC(usdcBalance)} <span className="font-medium text-ink-mute">USDC</span>
         </span>
       </div>
@@ -70,7 +70,7 @@ function MoneyControls() {
         disabled={locked || cooling}
         onClick={getFunds}
         icon={<Droplets aria-hidden className="size-4" />}
-        className="h-10 min-w-0 flex-1 px-3 text-sm sm:h-11 sm:flex-none sm:px-4 sm:text-[15px]"
+        className="h-10 min-w-36 flex-1 px-3 text-sm sm:h-11 sm:flex-none sm:px-4 sm:text-[15px]"
       >
         <span className="truncate">{cooling ? `Next top-up in ${formatClock(cooldown)}` : "Get $100 Demo Funds"}</span>
       </Button>
@@ -81,17 +81,17 @@ function MoneyControls() {
 /* --------------------------------- Profile ---------------------------------- */
 
 function AccountControls() {
-  const { displayName, userAddress, logout } = useSplitVault();
+  const { displayName, userAddress, logout, mode } = useSplitVault();
   const toast = useToast();
   const { copied, copy } = useCopy();
   const tipId = useId();
 
-  const label = displayName ?? "Your account";
+  const label = mode === "demo" ? "Demo account" : displayName ?? "Your account";
   const initial = label.trim().charAt(0).toUpperCase() || "S";
 
   const signOut = async () => {
     await logout();
-    toast.show({ kind: "info", title: "Signed out", description: "Sign back in any time to see your balance and receipts." });
+    toast.show({ kind: "info", title: "Signed out", description: mode === "demo" ? "Return to the demo whenever you like." : "Sign back in any time to see your balance and saved receipts." });
   };
 
   return (
@@ -103,7 +103,8 @@ function AccountControls() {
             if (userAddress) void copy(userAddress);
           }}
           aria-describedby={tipId}
-          className="inline-flex h-11 items-center gap-2.5 rounded-full border border-line-strong bg-surface py-1 pr-1 pl-1 hover:bg-sunken sm:pr-4"
+          disabled={!userAddress}
+          className="inline-flex h-11 items-center gap-2.5 rounded-full border border-line-strong bg-surface py-1 pr-1 pl-1 hover:bg-sunken disabled:opacity-50 sm:pr-4"
         >
           <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-patina-tint text-sm font-bold text-patina-strong">
             {initial}
@@ -124,12 +125,12 @@ function AccountControls() {
         >
           {copied ? (
             "Wallet address copied"
-          ) : (
+          ) : userAddress ? (
             <>
               <span className="block font-semibold">Click to copy wallet address</span>
               <span className="block text-white/70 tabular-nums">{shortenAddress(userAddress, 6)}</span>
             </>
-          )}
+          ) : "Wallet is getting ready"}
         </span>
       </div>
       <Button variant="outline" onClick={signOut} aria-label="Sign out" icon={<LogOut aria-hidden className="size-4" />} className="px-3 sm:px-4">

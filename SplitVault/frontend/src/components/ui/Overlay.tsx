@@ -7,7 +7,31 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 
 const FOCUSABLE =
-  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  'a[href],button,input,select,textarea,[tabindex]';
+
+type OverlayEntry = { layer: HTMLDivElement; panel: HTMLDivElement };
+const stack: OverlayEntry[] = [];
+let savedPage: { overflow: string; content: HTMLElement | null; wasInert: boolean } | null = null;
+
+function topOverlay() {
+  return stack[stack.length - 1];
+}
+
+/** Only the most recently opened SplitVault overlay is interactive. */
+function syncStack() {
+  stack.forEach(({ layer, panel }, index) => {
+    const active = index === stack.length - 1;
+    layer.inert = !active;
+    layer.style.zIndex = String(50 + index);
+    panel.setAttribute("aria-modal", active ? "true" : "false");
+  });
+}
+
+function isVisibleAndEnabled(element: HTMLElement): boolean {
+  return !element.matches(":disabled") && !element.closest("[hidden],[inert]")
+    && element.getClientRects().length > 0
+    && window.getComputedStyle(element).visibility !== "hidden";
+}
 
 export interface OverlayProps {
   open: boolean;
@@ -30,6 +54,7 @@ const SIZES = { sm: "sm:max-w-sm", md: "sm:max-w-md", lg: "sm:max-w-lg" } as con
 export function Overlay({ open, onClose, title, description, variant = "modal", size = "md", children, footer }: OverlayProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -38,24 +63,36 @@ export function Overlay({ open, onClose, title, description, variant = "modal", 
   });
 
   useEffect(() => {
-    if (!open) return;
     const panel = panelRef.current;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const layer = layerRef.current;
+    if (!open || !panel || !layer) return;
 
-    const initial = panel?.querySelector<HTMLElement>("[data-autofocus]") ?? panel;
-    initial?.focus({ preventScroll: true });
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const entry = { panel, layer };
+    if (stack.length === 0) {
+      const content = document.querySelector<HTMLElement>("[data-vault-content]");
+      savedPage = { overflow: document.body.style.overflow, content, wasInert: content?.inert ?? false };
+      document.body.style.overflow = "hidden";
+      if (content) content.inert = true;
+    }
+    stack.push(entry);
+    syncStack();
+
+    const initial = panel.querySelector<HTMLElement>("[data-autofocus]");
+    (initial && isVisibleAndEnabled(initial) ? initial : panel).focus({ preventScroll: true });
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (topOverlay() !== entry) return;
       if (event.key === "Escape") {
+        event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
         return;
       }
-      if (event.key !== "Tab" || !panel) return;
+      if (event.key !== "Tab") return;
 
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter((item) => item.tabIndex >= 0 && isVisibleAndEnabled(item));
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) {
@@ -64,20 +101,34 @@ export function Overlay({ open, onClose, title, description, variant = "modal", 
         return;
       }
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === panel)) {
+      const isInside = active instanceof HTMLElement && items.includes(active);
+      if (!isInside || (event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
         event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
+        (event.shiftKey ? last : first).focus();
       }
     };
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = overflow;
-      previous?.focus?.({ preventScroll: true });
+      const wasTop = topOverlay() === entry;
+      const index = stack.indexOf(entry);
+      if (index !== -1) stack.splice(index, 1);
+
+      if (stack.length === 0 && savedPage) {
+        document.body.style.overflow = savedPage.overflow;
+        if (savedPage.content) savedPage.content.inert = savedPage.wasInert;
+        savedPage = null;
+      } else {
+        syncStack();
+      }
+
+      if (wasTop) {
+        const top = topOverlay()?.panel;
+        const restore = previous && previous.isConnected && isVisibleAndEnabled(previous)
+          && (!top || top.contains(previous)) ? previous : top ?? document.getElementById("main");
+        restore?.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
@@ -86,7 +137,7 @@ export function Overlay({ open, onClose, title, description, variant = "modal", 
   const drawer = variant === "drawer";
 
   return createPortal(
-    <div className={cn("fixed inset-0 z-50 flex", drawer ? "justify-end" : "items-end justify-center sm:items-center")}>
+    <div ref={layerRef} className={cn("fixed inset-0 z-50 flex", drawer ? "justify-end" : "items-end justify-center sm:items-center")}>
       <div className="absolute inset-0 animate-fade-in bg-ink/55" onMouseDown={onClose} aria-hidden />
       <div
         ref={panelRef}
@@ -117,7 +168,7 @@ export function Overlay({ open, onClose, title, description, variant = "modal", 
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-mr-1.5 -mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-sunken hover:text-ink"
+            className="-mr-1.5 -mt-1 grid size-11 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-sunken hover:text-ink"
           >
             <X aria-hidden className="size-5" />
           </button>

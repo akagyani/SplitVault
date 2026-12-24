@@ -21,13 +21,13 @@ type TabId = DashboardTab;
 
 const TABS: ReadonlyArray<{ id: TabId; icon: ReactNode; full: string; short: string }> = [
   { id: "pools", icon: <Users aria-hidden className="size-5" />, full: "Group pools", short: "Pools" },
-  { id: "send", icon: <Undo2 aria-hidden className="size-5" />, full: "Mistake-proof send", short: "Send" },
-  { id: "recurring", icon: <Repeat aria-hidden className="size-5" />, full: "Recurring & subscriptions", short: "Recurring" },
+  { id: "send", icon: <Undo2 aria-hidden className="size-5" />, full: "Reversible send", short: "Send" },
+  { id: "recurring", icon: <Repeat aria-hidden className="size-5" />, full: "Recurring payments", short: "Recurring" },
 ];
 
 export default function Home() {
   return (
-    <div className="min-h-dvh">
+    <div data-vault-content className="min-h-dvh">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-ink focus:px-4 focus:py-2 focus:text-white"
@@ -36,7 +36,7 @@ export default function Home() {
       </a>
       <Navbar />
       <NoticeBanner />
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <Screen />
       </main>
       <ReceiptModal />
@@ -83,27 +83,30 @@ function Dashboard() {
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     const forward = event.key === "ArrowRight";
     const back = event.key === "ArrowLeft";
-    if (!forward && !back) return;
+    const first = event.key === "Home";
+    const last = event.key === "End";
+    if (!forward && !back && !first && !last) return;
     event.preventDefault();
-    const next = TABS[(index + (forward ? 1 : -1) + TABS.length) % TABS.length];
+    const nextIndex = first ? 0 : last ? TABS.length - 1 : (index + (forward ? 1 : -1) + TABS.length) % TABS.length;
+    const next = TABS[nextIndex];
     if (!next) return;
     setTab(next.id);
-    tabRefs.current[TABS.indexOf(next)]?.focus();
+    tabRefs.current[nextIndex]?.focus();
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 sm:pt-8 sm:pb-16">
+    <div className="mx-auto max-w-6xl px-4 pt-6 pb-[calc(7rem_+_env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:pb-16">
       <JudgeHelper activeTab={tab} onGoToTab={setTab} />
 
-      {/* One element, two layouts: a fixed bottom bar on phones, inline pills on larger screens. */}
+      {/* One element, two layouts: a fixed bottom bar on compact screens, inline pills on wider screens. */}
       <nav
         aria-label="Sections"
         className={cn(
           "fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]",
-          "sm:static sm:mb-8 sm:flex sm:items-center sm:justify-between sm:gap-4 sm:border-0 sm:bg-transparent sm:pb-0",
+          "lg:static lg:mb-8 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:border-0 lg:bg-transparent lg:pb-0",
         )}
       >
-        <div role="tablist" aria-label="SplitVault sections" className="col-span-3 grid grid-cols-3 sm:flex sm:gap-1 sm:rounded-full sm:border sm:border-line sm:bg-surface sm:p-1">
+        <div role="tablist" aria-label="SplitVault sections" aria-orientation="horizontal" className="col-span-3 grid grid-cols-3 lg:flex lg:gap-1 lg:rounded-full lg:border lg:border-line lg:bg-surface lg:p-1">
           {TABS.map((item, index) => {
             const selected = item.id === tab;
             return (
@@ -122,33 +125,35 @@ function Dashboard() {
                 onKeyDown={(event) => onKeyDown(event, index)}
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-xs font-semibold transition-colors",
-                  "sm:h-11 sm:flex-row sm:gap-2 sm:rounded-full sm:px-5 sm:text-[15px]",
-                  selected ? "text-patina-strong sm:bg-ink sm:text-white" : "text-ink-mute hover:text-ink sm:hover:bg-sunken",
+                  "lg:h-11 lg:flex-row lg:gap-2 lg:rounded-full lg:px-5 lg:text-[15px]",
+                  selected ? "text-patina-strong lg:bg-ink lg:text-white" : "text-ink-mute hover:text-ink lg:hover:bg-sunken",
                 )}
               >
                 {item.icon}
-                <span className="sm:hidden">{item.short}</span>
-                <span className="hidden sm:inline">{item.full}</span>
+                <span className="lg:hidden">{item.short}</span>
+                <span className="hidden lg:inline">{item.full}</span>
               </button>
             );
           })}
         </div>
         <button
           type="button"
+          aria-haspopup="dialog"
+          aria-label={receipts.length ? `Receipts, ${receipts.length} saved` : "Receipts"}
           onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-xs font-semibold text-ink-mute hover:text-ink sm:h-11 sm:flex-row sm:gap-2 sm:rounded-full sm:border sm:border-line-strong sm:bg-surface sm:px-5 sm:text-[15px] sm:text-ink sm:hover:bg-sunken"
+          className="flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-xs font-semibold text-ink-mute hover:text-ink lg:h-11 lg:flex-row lg:gap-2 lg:rounded-full lg:border lg:border-line-strong lg:bg-surface lg:px-5 lg:text-[15px] lg:text-ink lg:hover:bg-sunken"
         >
           <span className="relative">
             <Receipt aria-hidden className="size-5" />
             {receipts.length > 0 ? (
-              <span aria-hidden className="absolute -top-1.5 -right-2 grid min-w-4 place-items-center rounded-full bg-patina px-1 text-[10px] leading-4 font-bold text-white sm:hidden">
+              <span aria-hidden className="absolute -top-1.5 -right-2 grid min-w-4 place-items-center rounded-full bg-patina px-1 text-[10px] leading-4 font-bold text-white lg:hidden">
                 {receipts.length}
               </span>
             ) : null}
           </span>
           <span>Receipts</span>
           {receipts.length > 0 ? (
-            <span className="hidden min-w-6 place-items-center rounded-full bg-patina px-1.5 text-xs leading-6 font-bold text-white sm:grid">
+            <span className="hidden min-w-6 place-items-center rounded-full bg-patina px-1.5 text-xs leading-6 font-bold text-white lg:grid">
               {receipts.length}
               <span className="sr-only"> saved</span>
             </span>
@@ -156,9 +161,20 @@ function Dashboard() {
         </button>
       </nav>
 
-      <div role="tabpanel" id={`${baseId}-panel-${tab}`} aria-labelledby={`${baseId}-tab-${tab}`} tabIndex={-1} className="outline-none">
-        {tab === "pools" ? <GroupPoolsTab /> : tab === "send" ? <ReversibleSendTab /> : <RecurringTab />}
-      </div>
+      {TABS.map((item) => (
+        <div
+          key={item.id}
+          role="tabpanel"
+          id={`${baseId}-panel-${item.id}`}
+          aria-labelledby={`${baseId}-tab-${item.id}`}
+          hidden={tab !== item.id}
+          tabIndex={tab === item.id ? 0 : -1}
+        >
+          {tab === item.id
+            ? item.id === "pools" ? <GroupPoolsTab /> : item.id === "send" ? <ReversibleSendTab /> : <RecurringTab />
+            : null}
+        </div>
+      ))}
     </div>
   );
 }

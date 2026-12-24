@@ -113,7 +113,7 @@ export function JudgeHelper({ activeTab, onGoToTab }: JudgeHelperProps) {
             <ClipboardCheck aria-hidden className="size-5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Judge quick-test helper</span>
+            <span className="block font-semibold">Quick-start guide</span>
             <span className="block text-sm leading-snug font-normal text-ink-mute">
               Fund a wallet, grab a second address and see what each contract protects
             </span>
@@ -124,7 +124,7 @@ export function JudgeHelper({ activeTab, onGoToTab }: JudgeHelperProps) {
 
       <div id={panelId} hidden={!open} className="border-t border-line">
         <div className="grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-          <Step icon={<Droplets aria-hidden className="size-[1.125rem]" />} title="Fund your wallet" description="Free test dollars, added in one click. No faucet site and no wallet setup.">
+          <Step icon={<Droplets aria-hidden className="size-[1.125rem]" />} title="Fund your wallet" description="Claim test USDC to explore the payment features. Network fees may apply in live testnet mode.">
             <Button
               loading={faucet.loading}
               disabled={faucet.locked || faucet.cooling}
