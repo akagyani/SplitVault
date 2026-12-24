@@ -33,7 +33,7 @@ npm run dev
 
 Visit `http://localhost:3000`. With required live configuration omitted, the frontend is documented to use a simulated demo mode. **Demo mode is not an onchain transaction.**
 
-To explore the Foundry contracts:
+To explore the Foundry contracts, open a separate terminal from the **repository root**:
 
 ```bash
 cd SplitVault/contracts
@@ -51,7 +51,7 @@ For backend development, from the **repository root**:
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate  # PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -e '.[dev]'
 python -m pytest -v
 ```
@@ -64,11 +64,13 @@ See the detailed [frontend/contract deployment guide](SplitVault/README.md) and 
 flowchart LR
  U[Next.js UI] --> W[Privy wallet onboarding]
  U --> A[viem contract client]
+ U --> P[Authenticated Next.js merchant route]
+ P --> B[FastAPI backend and indexer]
  A --> C[Base Sepolia smart contracts]
  C --> G[Group escrow]
  C --> T[Time-buffered transfers]
  C --> R[Recurring allowances]
- B[FastAPI backend and indexer] --> C
+ B --> C
 ```
 
 ## Directory map
@@ -81,13 +83,11 @@ flowchart LR
 | [`backend/`](backend/) | FastAPI service, persistence and indexer |
 | [`SplitVault/README.md`](SplitVault/README.md) | Extended deployment instructions |
 
-## Preview
+## Try the demo
 
-![SplitVault app — replace with an actual screenshot](docs/screenshots/overview.png)
+Run the frontend locally using the quick start above. Without live wallet and contract configuration, use the simulated demo to explore the payment flows without submitting onchain transactions.
 
-*Placeholder: capture and commit a real screenshot at this path, or remove this image line until one is available.*
-
-**Live demo:** Add a validated public demo URL here after confirming authentication, network, faucets and safety messaging work for first-time visitors.
+For live Base Sepolia merchant simulation, configure the frontend's FastAPI adapter, the backend's Privy authentication and disposable demo merchant signer as described in the [deployment guide](SplitVault/README.md). A standalone frontend does not sign live merchant charges.
 
 ## Tests and reliability
 
@@ -105,16 +105,13 @@ Frontend npm audit is initially report-only: review its logs and warnings separa
 
 ## Roadmap
 
-- [ ] Publish verified public demo and screenshots.
-- [x] Configure frontend build CI and dependency review.
-- [ ] Triage frontend dependency audit findings and enforce the audit gate.
-- [ ] Publish testnet contract addresses, deployment reproducibility and a demo walkthrough.
-- [ ] Add wallet/provider integration tests and accessible error states.
-- [ ] Provide contribution guidelines, issue templates and explicit licensing.
+See [ROADMAP.md](ROADMAP.md) for the prioritized reliability, security and testnet readiness plan. Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
-Bug reports, documentation improvements and reproducible testnet issues are welcome. Include the testnet chain, contract addresses (public only) and steps to reproduce; never share wallet seed phrases or private keys.
+Bug reports, documentation improvements and reproducible testnet issues are welcome. Start with the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md). Use our [security policy](SECURITY.md) for private vulnerability disclosure, rather than reporting vulnerabilities in public issues.
+
+**Licensing:** A repository-wide license has not yet been adopted. Review the applicable file-level licensing terms and obtain maintainer permission before copying, redistributing or contributing code.
 
 ---
 
