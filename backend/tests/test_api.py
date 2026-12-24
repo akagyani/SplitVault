@@ -8,12 +8,15 @@ from eth_account import Account
 import httpx
 from pydantic import SecretStr
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_auth_service, get_contract_service
 from app.core.config import Settings, get_settings
+from app.core.exceptions import UnauthorizedError
 from app.db.session import get_db_session
 from app.main import create_app
+from app.models.operations import MerchantChargeJob
 from app.models.vault import Mandate, Pool, PoolContribution, Transfer
 from app.services.auth.privy_service import AuthenticatedIdentity
 
@@ -30,8 +33,21 @@ async def api_client(db_session: AsyncSession, test_settings: Settings) -> Async
         wallets=((alice_addr, "smart_wallet"),),
     )
 
+    other_identity = AuthenticatedIdentity(
+        privy_did="did:privy:bob",
+        email=None,
+        wallets=(("0x2222222222222222222222222222222222222222", "smart_wallet"),),
+    )
+
+    async def authenticate(token: str) -> AuthenticatedIdentity:
+        if token == "valid.jwt.token":
+            return identity
+        if token == "other.jwt.token":
+            return other_identity
+        raise UnauthorizedError("Invalid access token.")
+
     mock_auth = MagicMock()
-    mock_auth.authenticate = AsyncMock(return_value=identity)
+    mock_auth.authenticate = AsyncMock(side_effect=authenticate)
 
     mock_contracts = MagicMock()
     mock_contracts.get_latest_block = AsyncMock(return_value=(12345, "0x" + "f" * 64))
@@ -198,6 +214,7 @@ async def test_api_end_to_end_flows(api_client: httpx.AsyncClient, db_session: A
         "/api/v1/merchant/charge",
         headers={
             "X-Internal-Service-Key": "test_internal_service_key",
+            "Authorization": "Bearer valid.jwt.token",
             "Idempotency-Key": "idem-charge-1",
         },
         json={"mandateId": "7"},
@@ -210,8 +227,59 @@ async def test_api_end_to_end_flows(api_client: httpx.AsyncClient, db_session: A
         "/api/v1/merchant/charge",
         headers={
             "X-Internal-Service-Key": "test_internal_service_key",
+            "Authorization": "Bearer valid.jwt.token",
             "Idempotency-Key": "idem-charge-1",
         },
         json={"mandateId": "8"},
     )
     assert mc_conflict.status_code == 409
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"X-Internal-Service-Key": "test_internal_service_key"},
+        {"Authorization": "Basic invalid", "X-Internal-Service-Key": "test_internal_service_key"},
+        {"Authorization": "Bearer invalid.jwt", "X-Internal-Service-Key": "test_internal_service_key"},
+    ],
+)
+async def test_merchant_charge_requires_authenticated_user(
+    api_client: httpx.AsyncClient, db_session: AsyncSession, headers: dict[str, str]
+) -> None:
+    response = await api_client.post(
+        "/api/v1/merchant/charge", headers=headers, json={"mandateId": "7"}
+    )
+    assert response.status_code == 401
+    assert not (await db_session.execute(select(MerchantChargeJob))).scalars().all()
+
+
+async def test_merchant_charge_rejects_other_wallet_even_with_cached_key(
+    api_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    common = {"X-Internal-Service-Key": "test_internal_service_key", "Idempotency-Key": "owner-only"}
+    owner = await api_client.post(
+        "/api/v1/merchant/charge",
+        headers={**common, "Authorization": "Bearer valid.jwt.token"},
+        json={"mandateId": "7"},
+    )
+    assert owner.status_code == 200
+
+    other = await api_client.post(
+        "/api/v1/merchant/charge",
+        headers={**common, "Authorization": "Bearer other.jwt.token"},
+        json={"mandateId": "7"},
+    )
+    assert other.status_code == 403
+    assert len((await db_session.execute(select(MerchantChargeJob))).scalars().all()) == 1
+
+
+async def test_merchant_charge_rejects_oversized_idempotency_key(
+    api_client: httpx.AsyncClient, db_session: AsyncSession
+) -> None:
+    response = await api_client.post(
+        "/api/v1/merchant/charge",
+        headers={"Authorization": "Bearer valid.jwt.token", "Idempotency-Key": "a" * 129},
+        json={"mandateId": "7"},
+    )
+    assert response.status_code == 400
+    assert not (await db_session.execute(select(MerchantChargeJob))).scalars().all()

@@ -26,7 +26,7 @@ cd contracts && source .env && forge script script/DeploySplitVault.s.sol:Deploy
 { grep -oE 'NEXT_PUBLIC_[A-Z_]+_ADDRESS=0x[0-9a-fA-F]{40}' deploy.log; echo 'NEXT_PUBLIC_PRIVY_APP_ID=YOUR_PRIVY_APP_ID'; } > ../frontend/.env.local
 ```
 
-This is the same as pasting the four `NEXT_PUBLIC_*` lines the deploy script prints. It overwrites the file, so add any `NEXT_PUBLIC_DEMO_MERCHANT_ADDRESS` / `DEMO_MERCHANT_PRIVATE_KEY` lines afterwards.
+This is the same as pasting the four `NEXT_PUBLIC_*` lines the deploy script prints. It overwrites the file, so restore any `NEXT_PUBLIC_DEMO_MERCHANT_ADDRESS`, `FASTAPI_INTERNAL_URL`, and `INTERNAL_SERVICE_KEY` settings afterwards.
 
 **3. Deploy to Vercel** (this copies every filled-in line of `.env.local` into the Vercel project, then deploys)
 
@@ -151,10 +151,10 @@ The second test wallet is the public Anvil account #1, so its key is known to ev
 `RecurringAllowance.executeCharge` can only be called by the payee, so a live demo needs a wallet that acts as the merchant:
 
 1. Create a throwaway wallet, fund it with a little Base Sepolia ETH (it pays its own gas).
-2. Set `NEXT_PUBLIC_DEMO_MERCHANT_ADDRESS` (its address) and `DEMO_MERCHANT_PRIVATE_KEY` (its key, **server only**, never `NEXT_PUBLIC_`) in `frontend/.env.local`, or in your host's environment settings.
-3. Create subscriptions with "Use Demo Merchant" as the payee. Only those can be charged from the demo.
+2. Set `NEXT_PUBLIC_DEMO_MERCHANT_ADDRESS` (its address), `FASTAPI_INTERNAL_URL`, and `INTERNAL_SERVICE_KEY` in `frontend/.env.local`. Keep the private key in the backend's `DEMO_MERCHANT_PRIVATE_KEY` setting only; use a matching internal service key, configured Privy authentication, and the same testnet contracts in the backend.
+3. Sign in and create a subscription with "Use Demo Merchant" as the payee. Only the verified payer can trigger the demo charge through the authenticated API.
 
-The route only signs `executeCharge` for mandates paid to that address. The contract still enforces the cap, the billing period and revocation, and the route is rate limited. If the key is unset the button explains that the merchant isn't set up. The demo vendor and demo friend quick-fill addresses are not controlled by anyone in live mode.
+The Next.js route forwards the signed-in user's access token to FastAPI, which verifies ownership before signing. Standalone frontend deployments without FastAPI cannot simulate live merchant charges. Direct payee transactions and the simulated offline demo are unchanged. The contract still enforces the cap, billing period and revocation.
 
 ### Web3 foundation (`frontend/src/`)
 
@@ -185,4 +185,4 @@ Actions throw a `VaultError` whose `message` is always safe to show to a user (`
 
 ## Secrets
 
-`.env`, `.env.*` (except `.env.example`), `*.pem`, keystores, `broadcast/`, `cache/`, `out/`, `node_modules/` and `.next/` are git-ignored. Only `NEXT_PUBLIC_*` values reach the browser. The one private key the frontend ever reads is `DEMO_MERCHANT_PRIVATE_KEY`: server-only, a throwaway testnet wallet, set in `.env.local` or your host's settings and never committed.
+`.env`, `.env.*` (except `.env.example`), `*.pem`, keystores, `broadcast/`, `cache/`, `out/`, `node_modules/` and `.next/` are git-ignored. Only `NEXT_PUBLIC_*` values reach the browser. Keep `DEMO_MERCHANT_PRIVATE_KEY` in backend server configuration only; the frontend server uses `INTERNAL_SERVICE_KEY` to forward authenticated requests. Never commit either secret.

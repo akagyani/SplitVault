@@ -59,7 +59,7 @@ async def test_authorized_merchant_charge_lifecycle_and_receipt(
     repo = VaultRepository(db_session)
     svc = MerchantPaymentService(repo, contracts, cfg)
     status, body = await svc.execute_demo_charge(
-        mandate_id=1, amount=15_000_000, rate_limit_key="user-1", idempotency_key="idem-ok"
+        mandate_id=1, amount=15_000_000, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="user-1", idempotency_key="idem-ok"
     )
     assert status == 200
     assert body == {"hash": tx_hash}
@@ -82,7 +82,7 @@ async def test_unauthorized_merchant_rejected(db_session: AsyncSession, test_set
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
     with pytest.raises(AppError) as exc:
-        await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="user-1")
+        await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="user-1")
     assert exc.value.code == "not-demo-merchant"
 
 
@@ -95,7 +95,7 @@ async def test_inactive_mandate_rejected(db_session: AsyncSession, test_settings
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
     with pytest.raises(AppError) as exc:
-        await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="user-1")
+        await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="user-1")
     assert exc.value.code == "MandateNotActive"
 
 
@@ -113,7 +113,7 @@ async def test_period_restriction_rejected(db_session: AsyncSession, test_settin
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
     with pytest.raises(AppError) as exc:
-        await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="user-1", now_unix=1700001000)
+        await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="user-1", now_unix=1700001000)
     assert exc.value.code == "PeriodNotElapsed"
 
 
@@ -126,7 +126,7 @@ async def test_spending_cap_rejected(db_session: AsyncSession, test_settings: Se
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
     with pytest.raises(AppError) as exc:
-        await svc.execute_demo_charge(mandate_id=1, amount=99_000_000, rate_limit_key="user-1")
+        await svc.execute_demo_charge(mandate_id=1, amount=99_000_000, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="user-1")
     assert exc.value.code == "AmountExceedsMax"
 
 
@@ -143,9 +143,9 @@ async def test_replayed_request_uses_idempotency_cache(db_session: AsyncSession,
     )
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
-    await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="u1", idempotency_key="replay-1")
+    await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1", idempotency_key="replay-1")
     status2, body2 = await svc.execute_demo_charge(
-        mandate_id=1, amount=None, rate_limit_key="u1", idempotency_key="replay-1"
+        mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1", idempotency_key="replay-1"
     )
     assert status2 == 200
     assert body2 == {"hash": tx_hash}
@@ -164,7 +164,7 @@ async def test_duplicate_inflight_transaction_rejected(db_session: AsyncSession,
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
     with pytest.raises(ConflictError) as exc:
-        await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="u1")
+        await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1")
     assert exc.value.code == "duplicate-transaction"
 
 
@@ -177,7 +177,7 @@ async def test_rpc_outage_and_failed_transaction_marked_failed(
 
     svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
     with pytest.raises(ServiceUnavailableError):
-        await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="u1")
+        await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1")
 
     # Now test reverted/unconfirmed tx marks job FAILED
     contracts.get_mandate = AsyncMock(return_value=_base_mandate("0x1111111111111111111111111111111111111111", merchant_addr))
@@ -189,7 +189,7 @@ async def test_rpc_outage_and_failed_transaction_marked_failed(
     )
 
     with pytest.raises(AppError) as exc:
-        await svc.execute_demo_charge(mandate_id=1, amount=None, rate_limit_key="u1")
+        await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1")
     assert exc.value.code == "not-confirmed"
     jobs = (await db_session.execute(select(MerchantChargeJob))).scalars().all()
     assert jobs[-1].status == "FAILED"
