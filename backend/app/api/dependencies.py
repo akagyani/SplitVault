@@ -32,20 +32,31 @@ def get_contract_service() -> ContractReadService:
     return ContractReadService(get_provider_service(), get_settings())
 
 
-def get_vault_repo(session: AsyncSession = Depends(get_db_session)) -> VaultRepository:
+def get_vault_repo(
+    session: AsyncSession = Depends(get_db_session),
+) -> VaultRepository:
     return VaultRepository(session)
 
 
-def get_identity_repo(session: AsyncSession = Depends(get_db_session)) -> IdentityRepository:
+def get_identity_repo(
+    session: AsyncSession = Depends(get_db_session),
+) -> IdentityRepository:
     return IdentityRepository(session)
 
 
 def _extract_bearer(authorization: str | None) -> str | None:
     if not authorization:
         return None
+
     parts = authorization.split(" ", 1)
-    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+
+    if (
+        len(parts) != 2
+        or parts[0].lower() != "bearer"
+        or not parts[1].strip()
+    ):
         raise UnauthorizedError("Invalid Authorization header.")
+
     return parts[1].strip()
 
 
@@ -55,13 +66,20 @@ async def get_current_identity(
     identity_repo: IdentityRepository = Depends(get_identity_repo),
 ) -> AuthenticatedIdentity:
     """Require a valid Privy JWT and return verified wallets."""
+
     token = _extract_bearer(authorization)
+
     if not token:
         raise UnauthorizedError("Sign in to continue.")
+
     identity = await auth_svc.authenticate(token)
+
     await identity_repo.upsert_user_with_wallets(
-        identity.privy_did, identity.email, list(identity.wallets)
+        identity.privy_did,
+        identity.email,
+        list(identity.wallets),
     )
+
     return identity
 
 
@@ -69,18 +87,21 @@ async def get_optional_identity(
     authorization: str | None = Header(default=None),
     auth_svc: PrivyAuthService = Depends(get_auth_service),
 ) -> AuthenticatedIdentity | None:
-    """Optionally verify Privy JWT when Authorization header is present."""
+    """Optionally verify Privy JWT when Authorization is present."""
+
     token = _extract_bearer(authorization)
+
     if not token:
         return None
+
     return await auth_svc.authenticate(token)
 
 
 @dataclass(frozen=True)
 class MerchantCaller:
-    """Either a verified Privy user or the trusted Next.js server-side adapter."""
+    """A verified user, optionally calling through an internal adapter."""
 
-    identity: AuthenticatedIdentity | None
+    identity: AuthenticatedIdentity
     is_internal_adapter: bool
 
 
@@ -91,16 +112,33 @@ async def get_merchant_caller(
     auth_svc: PrivyAuthService = Depends(get_auth_service),
     identity_repo: IdentityRepository = Depends(get_identity_repo),
 ) -> MerchantCaller:
-    """Allow either a verified Privy user or the Next.js server-side adapter."""
-    expected = settings.internal_service_key.get_secret_value() if settings.internal_service_key else None
-    if x_internal_service_key and constant_time_equals(x_internal_service_key, expected):
-        return MerchantCaller(identity=None, is_internal_adapter=True)
+    """Require verified user authentication for every merchant charge."""
+
+    expected = (
+        settings.internal_service_key.get_secret_value()
+        if settings.internal_service_key
+        else None
+    )
+
+    is_internal = constant_time_equals(
+        x_internal_service_key,
+        expected,
+    )
 
     token = _extract_bearer(authorization)
+
     if not token:
         raise UnauthorizedError("Authentication required.")
+
     identity = await auth_svc.authenticate(token)
+
     await identity_repo.upsert_user_with_wallets(
-        identity.privy_did, identity.email, list(identity.wallets)
+        identity.privy_did,
+        identity.email,
+        list(identity.wallets),
     )
-    return MerchantCaller(identity=identity, is_internal_adapter=False)
+
+    return MerchantCaller(
+        identity=identity,
+        is_internal_adapter=is_internal,
+    )

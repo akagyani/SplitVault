@@ -46,12 +46,15 @@ class MerchantPaymentService:
         mandate_id: int,
         amount: int | None,
         rate_limit_key: str,
-        verified_wallets: list[str] | None = None,
+        verified_wallets: list[str],
         requested_by_user_id: str | None = None,
         idempotency_key: str | None = None,
         now_unix: int | None = None,
     ) -> tuple[int, dict[str, str]]:
         """Execute a merchant charge and return `(status_code, response_body)`."""
+        if not verified_wallets:
+            raise ForbiddenError("A verified wallet is required for demo charges.")
+
         raw_key = (
             self._settings.demo_merchant_private_key.get_secret_value().strip()
             if self._settings.demo_merchant_private_key
@@ -62,14 +65,6 @@ class MerchantPaymentService:
                 "The demo merchant isn't set up on this server, so charges can't be simulated yet.",
                 code="merchant-not-configured",
             )
-
-        req_hash = hash_request_payload({"mandateId": str(mandate_id), "amount": str(amount) if amount else None})
-        if idempotency_key:
-            cached = await self._repo.get_idempotency("merchant:charge", idempotency_key)
-            if cached is not None:
-                if cached.request_hash != req_hash:
-                    raise ConflictError("Idempotency-Key reused with different payload.")
-                return cached.response_status, dict(cached.response_body)
 
         allowed = await self._repo.check_and_increment_rate_limit(
             f"merchant:charge:{rate_limit_key}", max_hits=12, window_seconds=60
@@ -89,9 +84,21 @@ class MerchantPaymentService:
                 status_code=400,
             )
 
-        # 2. Caller authorization (when JWT-authenticated)
-        if verified_wallets is not None and mandate["payer"] not in verified_wallets:
+        # 2. Caller authorization is mandatory, including for cached responses.
+        if mandate["payer"] not in verified_wallets:
             raise ForbiddenError("You can only trigger demo charges on your own subscription.")
+
+        # Scope retries to the authenticated caller, not the entire merchant endpoint.
+        scope = f"merchant:charge:{rate_limit_key}"
+        req_hash = hash_request_payload(
+            {"mandateId": str(mandate_id), "amount": str(amount) if amount is not None else None}
+        )
+        if idempotency_key:
+            cached = await self._repo.get_idempotency(scope, idempotency_key)
+            if cached is not None:
+                if cached.request_hash != req_hash:
+                    raise ConflictError("Idempotency-Key reused with different payload.")
+                return cached.response_status, dict(cached.response_body)
 
         # 3. Active mandate check
         if not mandate["active"]:
@@ -188,7 +195,7 @@ class MerchantPaymentService:
 
             body = {"hash": tx_hash}
             if idempotency_key:
-                await self._repo.save_idempotency("merchant:charge", idempotency_key, req_hash, 200, body)
+                await self._repo.save_idempotency(scope, idempotency_key, req_hash, 200, body)
             return 200, body
         except AppError as exc:
             await self._repo.update_merchant_job(job.id, status="FAILED", error_code=exc.code)

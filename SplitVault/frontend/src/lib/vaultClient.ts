@@ -452,11 +452,21 @@ export class VaultClient implements VaultBackend {
     if (sameAddress(mandate.payee, this.address)) return this.chargeMandate(mandateId, amount);
     if (!sameAddress(mandate.payer, this.address)) fail("Unauthorized");
 
+    const { getAccessToken } = await import("@privy-io/react-auth");
+    const token = await getAccessToken();
+
+    if (!token) {
+      throw new VaultError("Sign in to continue.", "unauthorized");
+    }
+
     let response: Response;
     try {
       response = await fetch("/api/demo-merchant/charge", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ mandateId: mandateId.toString(), amount: amount.toString() }),
       });
     } catch (error) {
