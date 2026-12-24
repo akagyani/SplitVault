@@ -280,9 +280,16 @@ class ContractReadService:
                     "Transaction confirmation timed out.", code="tx-timeout", status_code=504
                 ) from exc
 
-            if int(receipt.get("status", 0)) != 1:
+            receipt_status = receipt.get("status")
+            if receipt_status == 0:
                 raise AppError(
-                    "That charge didn't go through and nothing was changed.",
+                    "The merchant charge transaction reverted.",
+                    code="tx-reverted",
+                    status_code=502,
+                )
+            if receipt_status != 1:
+                raise AppError(
+                    "The transaction receipt did not provide a confirmed status.",
                     code="not-confirmed",
                     status_code=502,
                 )

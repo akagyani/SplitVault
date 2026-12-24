@@ -33,7 +33,10 @@ def test_alembic_upgrade_from_empty_database(tmp_path: Path, monkeypatch: pytest
     command.upgrade(cfg, "head")
 
     engine = create_engine(sync_url)
-    tables = set(inspect(engine).get_table_names())
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    indexes = inspector.get_indexes("merchant_charge_jobs")
+    assert any(i["name"] == "uq_merchant_charge_job_inflight" and i["unique"] for i in indexes)
     engine.dispose()
     get_settings.cache_clear()
 
