@@ -8,7 +8,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, RateLimitError, ServiceUnavailableError
 from app.core.logging import get_logger
 from app.core.security import hash_request_payload, normalize_address
-from app.models.operations import MerchantChargeJob, TxReceipt
+from app.models.operations import TxReceipt
 from app.repositories.vault_repo import VaultRepository
 from app.services.blockchain.contracts import ContractReadService
 
@@ -146,58 +146,64 @@ class MerchantPaymentService:
                     status_code=400,
                 )
 
-        # 7. Concurrent duplicate transaction guard
-        if await self._repo.has_inflight_merchant_job(mandate_id):
+        # 7. Reserve atomically; no time-based expiry and no check-then-insert race.
+        job = await self._repo.reserve_merchant_job(
+            mandate_id=mandate_id,
+            requested_by_user_id=requested_by_user_id,
+            amount=Decimal(charge_amount),
+        )
+        if job is None:
             raise ConflictError(
-                "A charge for this subscription is already in progress.",
+                "A charge for this subscription is already in progress or awaiting reconciliation.",
                 code="duplicate-transaction",
             )
 
-        # Lifecycle: PENDING -> SUBMITTED -> CONFIRMED (or FAILED)
-        job = await self._repo.create_merchant_job(
-            MerchantChargeJob(
-                mandate_id=mandate_id,
-                requested_by_user_id=requested_by_user_id,
-                amount=Decimal(charge_amount),
-                status="PENDING",
-            )
-        )
-        logger.info("merchant_charge_pending", job_id=job.id, mandate_id=mandate_id, amount=str(charge_amount))
+        job_id = job.id
+        logger.info("merchant_charge_pending", job_id=job_id, mandate_id=mandate_id, amount=str(charge_amount))
 
+        # A failed RPC response is not proof that broadcast did not happen.
         try:
             tx_hash = await self._contracts.submit_merchant_charge(mandate_id, charge_amount, raw_key)
-            await self._repo.update_merchant_job(job.id, status="SUBMITTED", tx_hash=tx_hash)
-            logger.info("merchant_charge_submitted", job_id=job.id, mandate_id=mandate_id, tx_hash=tx_hash)
-
-            confirmation = await self._contracts.wait_merchant_charge_confirmation(tx_hash)
-            await self._repo.update_merchant_job(job.id, status="CONFIRMED", tx_hash=tx_hash)
-            logger.info("merchant_charge_confirmed", job_id=job.id, mandate_id=mandate_id, tx_hash=tx_hash)
-
-            # Persist receipt for payer
-            await self._repo.create_receipt(
-                TxReceipt(
-                    wallet_address=payer,
-                    kind="subscription",
-                    ref_id=str(mandate_id),
-                    event="charged",
-                    title=str(mandate["label"]),
-                    summary="Merchant pulled recurring subscription payment.",
-                    amount=Decimal(charge_amount),
-                    direction="out",
-                    status_label="Charged",
-                    tone="success",
-                    at_unix=int(confirmation.get("charged_at", current_time)),
-                    at_label="Charged",
-                    tx_hash=tx_hash.lower(),
-                    details_json=[{"label": "Mandate", "value": f"Mandate #{mandate_id}"}],
-                )
-            )
-
-            body = {"hash": tx_hash}
-            if idempotency_key:
-                await self._repo.save_idempotency(scope, idempotency_key, req_hash, 200, body)
-            return 200, body
         except AppError as exc:
-            await self._repo.update_merchant_job(job.id, status="FAILED", error_code=exc.code)
-            logger.warning("merchant_charge_failed", job_id=job.id, mandate_id=mandate_id, code=exc.code)
+            await self._repo.update_merchant_job(job_id, status="PENDING", error_code=exc.code)
+            logger.warning("merchant_charge_needs_reconciliation", job_id=job_id, mandate_id=mandate_id, code=exc.code)
             raise
+
+        await self._repo.update_merchant_job(job_id, status="SUBMITTED", tx_hash=tx_hash)
+        logger.info("merchant_charge_submitted", job_id=job_id, mandate_id=mandate_id, tx_hash=tx_hash)
+
+        try:
+            confirmation = await self._contracts.wait_merchant_charge_confirmation(tx_hash)
+        except AppError as exc:
+            # Only an explicitly reverted receipt is a known failed onchain transaction.
+            status = "FAILED" if exc.code == "tx-reverted" else "SUBMITTED"
+            await self._repo.update_merchant_job(job_id, status=status, error_code=exc.code)
+            logger.warning("merchant_charge_confirmation_error", job_id=job_id, mandate_id=mandate_id, code=exc.code)
+            raise
+
+        # Keep the reservation until the confirmed transaction's metadata has been persisted.
+        await self._repo.create_receipt(
+            TxReceipt(
+                wallet_address=payer,
+                kind="subscription",
+                ref_id=str(mandate_id),
+                event="charged",
+                title=str(mandate["label"]),
+                summary="Merchant pulled recurring subscription payment.",
+                amount=Decimal(charge_amount),
+                direction="out",
+                status_label="Charged",
+                tone="success",
+                at_unix=int(confirmation.get("charged_at", current_time)),
+                at_label="Charged",
+                tx_hash=tx_hash.lower(),
+                details_json=[{"label": "Mandate", "value": f"Mandate #{mandate_id}"}],
+            )
+        )
+
+        body = {"hash": tx_hash}
+        if idempotency_key:
+            await self._repo.save_idempotency(scope, idempotency_key, req_hash, 200, body)
+        await self._repo.update_merchant_job(job_id, status="CONFIRMED", tx_hash=tx_hash)
+        logger.info("merchant_charge_confirmed", job_id=job_id, mandate_id=mandate_id, tx_hash=tx_hash)
+        return 200, body

@@ -168,8 +168,12 @@ async def test_duplicate_inflight_transaction_rejected(db_session: AsyncSession,
     assert exc.value.code == "duplicate-transaction"
 
 
-async def test_rpc_outage_and_failed_transaction_marked_failed(
-    db_session: AsyncSession, test_settings: Settings
+@pytest.mark.parametrize(
+    ("error_code", "expected_status"),
+    [("not-confirmed", "SUBMITTED"), ("tx-timeout", "SUBMITTED"), ("tx-reverted", "FAILED")],
+)
+async def test_rpc_outage_and_confirmation_error_preserves_correct_state(
+    db_session: AsyncSession, test_settings: Settings, error_code: str, expected_status: str
 ) -> None:
     cfg, merchant_addr = _merchant_settings(test_settings)
     contracts = MagicMock()
@@ -179,20 +183,58 @@ async def test_rpc_outage_and_failed_transaction_marked_failed(
     with pytest.raises(ServiceUnavailableError):
         await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1")
 
-    # Now test reverted/unconfirmed tx marks job FAILED
+    # Uncertain confirmation keeps the reservation; only a known revert releases it.
     contracts.get_mandate = AsyncMock(return_value=_base_mandate("0x1111111111111111111111111111111111111111", merchant_addr))
     contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
     contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
     contracts.submit_merchant_charge = AsyncMock(return_value="0x" + "d" * 64)
     contracts.wait_merchant_charge_confirmation = AsyncMock(
-        side_effect=AppError("Missing event", code="not-confirmed", status_code=502)
+        side_effect=AppError("Confirmation error", code=error_code, status_code=502)
     )
 
     with pytest.raises(AppError) as exc:
         await svc.execute_demo_charge(mandate_id=1, amount=None, verified_wallets=["0x1111111111111111111111111111111111111111"], rate_limit_key="u1")
-    assert exc.value.code == "not-confirmed"
+    assert exc.value.code == error_code
     jobs = (await db_session.execute(select(MerchantChargeJob))).scalars().all()
-    assert jobs[-1].status == "FAILED"
+    assert jobs[-1].status == expected_status
+    assert jobs[-1].error_code == error_code
+    if expected_status == "SUBMITTED":
+        with pytest.raises(ConflictError):
+            await svc.execute_demo_charge(
+                mandate_id=1,
+                amount=None,
+                verified_wallets=["0x1111111111111111111111111111111111111111"],
+                rate_limit_key="u1",
+            )
+        assert contracts.submit_merchant_charge.await_count == 1
+
+
+async def test_uncertain_submission_keeps_reservation(db_session: AsyncSession, test_settings: Settings) -> None:
+    cfg, merchant_addr = _merchant_settings(test_settings)
+    payer = "0x1111111111111111111111111111111111111111"
+    contracts = MagicMock()
+    contracts.get_mandate = AsyncMock(return_value=_base_mandate(payer, merchant_addr))
+    contracts.get_usdc_allowance = AsyncMock(return_value=100_000_000)
+    contracts.get_usdc_balance = AsyncMock(return_value=100_000_000)
+    contracts.submit_merchant_charge = AsyncMock(
+        side_effect=ServiceUnavailableError("RPC unavailable", code="rpc-unavailable")
+    )
+    svc = MerchantPaymentService(VaultRepository(db_session), contracts, cfg)
+
+    with pytest.raises(ServiceUnavailableError):
+        await svc.execute_demo_charge(
+            mandate_id=1, amount=None, verified_wallets=[payer], rate_limit_key="u1"
+        )
+
+    job = (await db_session.execute(select(MerchantChargeJob))).scalar_one()
+    assert job.status == "PENDING"
+    assert job.error_code == "rpc-unavailable"
+
+    with pytest.raises(ConflictError):
+        await svc.execute_demo_charge(
+            mandate_id=1, amount=None, verified_wallets=[payer], rate_limit_key="u1"
+        )
+    assert contracts.submit_merchant_charge.await_count == 1
 
 
 async def test_event_indexer_indexes_all_4_contracts_and_deduplicates(

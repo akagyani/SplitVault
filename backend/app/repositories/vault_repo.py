@@ -4,12 +4,15 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, desc, or_, select
+from sqlalchemy import and_, case, desc, or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import normalize_address
 from app.models.operations import (
+    INFLIGHT_MERCHANT_JOB_PREDICATE,
     IdempotencyKey,
     IndexedEvent,
     IndexerCursor,
@@ -207,42 +210,48 @@ class VaultRepository:
         await self.session.execute(stmt)
         await self.session.commit()
 
-    async def has_inflight_merchant_job(self, mandate_id: int, within_seconds: int = 30) -> bool:
-        """Return True if a PENDING or SUBMITTED job exists for `mandate_id` recently."""
-        cutoff = datetime.now(timezone.utc) - timedelta(seconds=within_seconds)
-        stmt = select(MerchantChargeJob).where(
-            and_(
+    async def has_inflight_merchant_job(self, mandate_id: int) -> bool:
+        """An unsettled payment does not expire based on its age."""
+        stmt = (
+            select(MerchantChargeJob.id)
+            .where(
                 MerchantChargeJob.mandate_id == mandate_id,
                 MerchantChargeJob.status.in_(["PENDING", "SUBMITTED"]),
-                MerchantChargeJob.created_at >= cutoff,
             )
+            .limit(1)
         )
         return (await self.session.execute(stmt)).scalar_one_or_none() is not None
 
     # ----------------------------------------- Rate Limits, Idempotency & Jobs
 
+    def _insert(self, model: Any) -> Any:
+        dialect = self.session.get_bind().dialect.name
+        if dialect == "postgresql":
+            return pg_insert(model)
+        if dialect == "sqlite":
+            return sqlite_insert(model)
+        raise RuntimeError(f"Unsupported database dialect: {dialect}")
+
     async def check_and_increment_rate_limit(self, key: str, *, max_hits: int, window_seconds: int) -> bool:
-        """Return True if allowed, False if rate-limited."""
+        """Reserve one hit atomically across database sessions and workers."""
+        if max_hits < 1 or window_seconds < 1:
+            raise ValueError("Rate limit settings must be positive.")
+
         now = datetime.now(timezone.utc)
-        row = await self.session.get(RateLimit, key)
-        if row is None:
-            self.session.add(RateLimit(key=key, window_start=now, hit_count=1))
-            await self.session.commit()
-            return True
-
-        window_start = row.window_start if row.window_start.tzinfo else row.window_start.replace(tzinfo=timezone.utc)
-        if (now - window_start).total_seconds() >= window_seconds:
-            row.window_start = now
-            row.hit_count = 1
-            await self.session.commit()
-            return True
-
-        if row.hit_count >= max_hits:
-            return False
-
-        row.hit_count += 1
+        expired = RateLimit.window_start <= now - timedelta(seconds=window_seconds)
+        stmt = self._insert(RateLimit).values(key=key, window_start=now, hit_count=1)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[RateLimit.key],
+            set_={
+                "window_start": case((expired, stmt.excluded.window_start), else_=RateLimit.window_start),
+                "hit_count": case((expired, 1), else_=RateLimit.hit_count + 1),
+            },
+            where=or_(expired, RateLimit.hit_count < max_hits),
+        ).returning(RateLimit.hit_count)
+        result = await self.session.execute(stmt)
+        allowed = result.scalar_one_or_none() is not None
         await self.session.commit()
-        return True
+        return allowed
 
     async def get_idempotency(self, scope: str, key: str) -> IdempotencyKey | None:
         row = await self.session.get(IdempotencyKey, (scope, key))
@@ -277,8 +286,22 @@ class VaultRepository:
         )
         await self.session.commit()
 
-    async def create_merchant_job(self, job: MerchantChargeJob) -> MerchantChargeJob:
-        self.session.add(job)
+    async def reserve_merchant_job(
+        self, *, mandate_id: int, amount: Decimal, requested_by_user_id: str | None = None
+    ) -> MerchantChargeJob | None:
+        """Atomically reserve a mandate; None means an active job already owns it."""
+        stmt = self._insert(MerchantChargeJob).values(
+            mandate_id=mandate_id,
+            requested_by_user_id=requested_by_user_id,
+            amount=amount,
+            status="PENDING",
+        )
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=[MerchantChargeJob.mandate_id],
+            index_where=text(INFLIGHT_MERCHANT_JOB_PREDICATE),
+        ).returning(MerchantChargeJob)
+        result = await self.session.execute(stmt)
+        job = result.scalar_one_or_none()
         await self.session.commit()
         return job
 

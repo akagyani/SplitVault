@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -101,9 +102,21 @@ class RateLimit(Base):
     hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
 
+INFLIGHT_MERCHANT_JOB_PREDICATE = "status IN ('PENDING', 'SUBMITTED')"
+
+
 class MerchantChargeJob(Base):
     __tablename__ = "merchant_charge_jobs"
-    __table_args__ = (Index("idx_charge_jobs_mandate", "mandate_id", "created_at"),)
+    __table_args__ = (
+        Index("idx_charge_jobs_mandate", "mandate_id", "created_at"),
+        Index(
+            "uq_merchant_charge_job_inflight",
+            "mandate_id",
+            unique=True,
+            postgresql_where=text(INFLIGHT_MERCHANT_JOB_PREDICATE),
+            sqlite_where=text(INFLIGHT_MERCHANT_JOB_PREDICATE),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     mandate_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
