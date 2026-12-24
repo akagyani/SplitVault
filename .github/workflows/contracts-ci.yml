@@ -7,9 +7,7 @@ on:
       - "SplitVault/contracts/**"
       - ".github/workflows/contracts-ci.yml"
   pull_request:
-    paths:
-      - "SplitVault/contracts/**"
-      - ".github/workflows/contracts-ci.yml"
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,18 +27,19 @@ jobs:
         working-directory: SplitVault/contracts
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: recursive
+          persist-credentials: false
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
         with:
           version: stable
 
       - name: Cache pinned Foundry dependencies
         id: foundry-dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: SplitVault/contracts/lib
           key: ${{ runner.os }}-foundry-deps-${{ hashFiles('SplitVault/contracts/foundry.toml') }}-forge-std-f3dae6e6ee381f25eb6a246f7da9b85c91a68219-openzeppelin-cab19933c33c2ad1d4c7a84864a3601dddfd16f3
