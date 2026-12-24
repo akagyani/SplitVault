@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -46,6 +47,13 @@ def load_abi(name: str) -> list[dict[str, Any]]:
     path = _ABI_DIR / f"{name}.abi.json"
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+@dataclass(frozen=True)
+class SignedMerchantCharge:
+    tx_hash: str
+    nonce: int
+    raw_transaction: bytes = field(repr=False)
 
 
 class ContractReadService:
@@ -181,7 +189,12 @@ class ContractReadService:
 
     async def get_transaction_receipt(self, tx_hash: str) -> dict[str, Any] | None:
         async def _call(w3: AsyncWeb3) -> dict[str, Any] | None:
-            receipt = await w3.eth.get_transaction_receipt(tx_hash)
+            from web3.exceptions import TransactionNotFound
+
+            try:
+                receipt = await w3.eth.get_transaction_receipt(tx_hash)
+            except TransactionNotFound:
+                return None
             return dict(receipt) if receipt is not None else None
 
         return await self._provider.execute(_call)
@@ -240,42 +253,60 @@ class ContractReadService:
 
     # ---------------------------------------------- Merchant Charge Execution
 
-    async def submit_merchant_charge(self, mandate_id: int, amount: int, private_key: str) -> str:
-        """Simulate (`eth_call`), sign, and broadcast `RecurringAllowance.executeCharge`."""
+    async def prepare_merchant_charge(
+        self, mandate_id: int, amount: int, private_key: str
+    ) -> SignedMerchantCharge:
+        """Read/simulate and sign locally; never broadcast inside a retryable read."""
         account_cls = _load_eth_account()
         account = account_cls.from_key(private_key)
         logic_error_cls = _load_contract_logic_error()
 
-        async def _call(w3: AsyncWeb3) -> str:
+        async def _call(w3: AsyncWeb3) -> dict[str, Any]:
             c = self._contract(w3, "RecurringAllowance", self._settings.recurring_allowance_address)
             fn = c.functions.executeCharge(mandate_id, amount)
             try:
                 await fn.call({"from": account.address})
             except logic_error_cls as exc:
-                raise AppError(f"Mandate charge rejected by contract: {exc}", code="ContractRevert", status_code=400) from exc
-
+                raise AppError(
+                    "Mandate charge rejected by contract.", code="ContractRevert", status_code=400
+                ) from exc
             nonce = await w3.eth.get_transaction_count(account.address, "pending")
-            tx = await fn.build_transaction(
-                {
-                    "from": account.address,
-                    "nonce": nonce,
-                    "chainId": self._settings.chain_id,
-                }
+            return await fn.build_transaction(
+                {"from": account.address, "nonce": nonce, "chainId": self._settings.chain_id}
             )
-            signed = account.sign_transaction(tx)
-            tx_hash = await w3.eth.send_raw_transaction(signed.raw_transaction)
-            return tx_hash.hex()
 
-        return await self._provider.execute(_call)
+        tx = await self._provider.execute(_call)
+        signed = account.sign_transaction(tx)
+        return SignedMerchantCharge(
+            tx_hash="0x" + bytes(signed.hash).hex(),
+            nonce=int(tx["nonce"]),
+            raw_transaction=bytes(signed.raw_transaction),
+        )
 
-    async def wait_merchant_charge_confirmation(self, tx_hash: str) -> dict[str, Any]:
+    async def broadcast_merchant_charge(self, signed: SignedMerchantCharge) -> None:
+        """Retry only identical signed bytes, never allocate another nonce."""
+        async def _call(w3: AsyncWeb3) -> None:
+            returned_hash = await w3.eth.send_raw_transaction(signed.raw_transaction)
+            if "0x" + bytes(returned_hash).hex() != signed.tx_hash:
+                raise ServiceUnavailableError(
+                    "RPC returned a different transaction hash.",
+                    code="tx-hash-mismatch",
+                )
+
+        await self._provider.execute(_call)
+
+    async def wait_merchant_charge_confirmation(
+        self, tx_hash: str, *, mandate_id: int, amount: int, payer: str, payee: str
+    ) -> dict[str, Any]:
         """Wait for receipt, verify `status == 1`, and parse `MandateCharged` event."""
 
         async def _call(w3: AsyncWeb3) -> dict[str, Any]:
             c = self._contract(w3, "RecurringAllowance", self._settings.recurring_allowance_address)
+            from web3.exceptions import TimeExhausted
+
             try:
                 receipt = await w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
-            except TimeoutError as exc:
+            except (TimeoutError, TimeExhausted) as exc:
                 raise AppError(
                     "Transaction confirmation timed out.", code="tx-timeout", status_code=504
                 ) from exc
@@ -295,13 +326,21 @@ class ContractReadService:
                 )
 
             events = c.events.MandateCharged().process_receipt(receipt)
-            if not events:
+            matching = [
+                evt for evt in events
+                if normalize_address(evt["address"]) == normalize_address(c.address)
+                and int(evt["args"]["mandateId"]) == mandate_id
+                and int(evt["args"]["amount"]) == amount
+                and normalize_address(evt["args"]["payer"]) == normalize_address(payer)
+                and normalize_address(evt["args"]["payee"]) == normalize_address(payee)
+            ]
+            if len(matching) != 1:
                 raise AppError(
-                    "Charge confirmed without MandateCharged event.",
+                    "Charge receipt does not contain exactly one matching MandateCharged event.",
                     code="not-confirmed",
                     status_code=502,
                 )
-            evt = events[0]
+            evt = matching[0]
             return {
                 "tx_hash": tx_hash,
                 "block_number": int(receipt["blockNumber"]),
@@ -310,9 +349,3 @@ class ContractReadService:
             }
 
         return await self._provider.execute(_call)
-
-    async def execute_merchant_charge(self, mandate_id: int, amount: int, private_key: str) -> str:
-        """Submit and confirm `RecurringAllowance.executeCharge`."""
-        tx_hash = await self.submit_merchant_charge(mandate_id, amount, private_key)
-        await self.wait_merchant_charge_confirmation(tx_hash)
-        return tx_hash

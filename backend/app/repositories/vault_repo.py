@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, case, desc, or_, select, text
+from sqlalchemy import and_, case, desc, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import normalize_address
 from app.models.operations import (
-    INFLIGHT_MERCHANT_JOB_PREDICATE,
     IdempotencyKey,
     IndexedEvent,
     IndexerCursor,
@@ -287,32 +286,36 @@ class VaultRepository:
         await self.session.commit()
 
     async def reserve_merchant_job(
-        self, *, mandate_id: int, amount: Decimal, requested_by_user_id: str | None = None
+        self, *, mandate_id: int, amount: Decimal, signer_address: str,
+        requested_by_user_id: str | None = None,
     ) -> MerchantChargeJob | None:
-        """Atomically reserve a mandate; None means an active job already owns it."""
+        """Reserve both the mandate and the shared signing account."""
         stmt = self._insert(MerchantChargeJob).values(
             mandate_id=mandate_id,
             requested_by_user_id=requested_by_user_id,
             amount=amount,
+            signer_address=normalize_address(signer_address),
             status="PENDING",
         )
-        stmt = stmt.on_conflict_do_nothing(
-            index_elements=[MerchantChargeJob.mandate_id],
-            index_where=text(INFLIGHT_MERCHANT_JOB_PREDICATE),
-        ).returning(MerchantChargeJob)
+        # Either partial unique index can reject a reservation.
+        stmt = stmt.on_conflict_do_nothing().returning(MerchantChargeJob)
         result = await self.session.execute(stmt)
         job = result.scalar_one_or_none()
         await self.session.commit()
         return job
 
     async def update_merchant_job(
-        self, job_id: str, *, status: str, tx_hash: str | None = None, error_code: str | None = None
+        self, job_id: str, *, status: str, tx_hash: str | None = None,
+        error_code: str | None = None, signer_nonce: int | None = None,
     ) -> None:
         job = await self.session.get(MerchantChargeJob, job_id)
         if job is not None:
             job.status = status
             if tx_hash is not None:
                 job.tx_hash = tx_hash
-            if error_code is not None:
-                job.error_code = error_code
+            if signer_nonce is not None:
+                job.signer_nonce = signer_nonce
+            job.error_code = error_code
             await self.session.commit()
+        else:
+            raise RuntimeError("Merchant charge reservation is missing.")

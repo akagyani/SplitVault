@@ -53,7 +53,37 @@ unsafe retries over availability. Operators must reconcile orphaned jobs
 against onchain transaction and mandate state before releasing reservations.
 Never blindly delete or mark uncertain jobs as failed.
 
-These changes do not yet serialize the shared signing account across different
-mandates, provide a durable transaction broadcast/recovery queue, or make
-receipt and idempotency finalization fully transactional. Keep the service on
-testnet until these remaining reliability issues have been addressed.
+## Shared signing account and crash recovery
+
+Migration `0003_merchant_signer_safety` adds a reservation per signing
+address as well as the existing per-mandate reservation. Stop all API and
+signing workers, back up the intended testnet database, and reconcile all
+legacy PENDING/SUBMITTED jobs before upgrading. The migration refuses to
+proceed while unresolved legacy jobs exist.
+
+Read-only preparation signs once; the service persists the hash and nonce
+before broadcasting. Retries use identical signed bytes. SUBMITTED means
+the transaction may have been sent, not that an RPC acknowledged it. A
+known pre-broadcast application error releases the reservation. A missing
+receipt or ambiguous broadcast retains it, across all mandates using that
+signer. The configured signer must be dedicated to workers sharing this
+database; other applications must not submit transactions for that account.
+
+For a migrated development or testnet database, inspect unresolved jobs:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m app.workers.merchant_reconcile
+```
+
+This command only reads database rows and RPC receipts. It neither changes
+job state nor sends transactions. A missing receipt is not proof of failure;
+a successful receipt still requires event, canonical-chain and metadata
+reconciliation before any reservation may be released. See
+[OPERATIONS.md](./OPERATIONS.md).
+
+Raw signed transactions are intentionally not persisted in this step.
+A crash just before broadcast can require manual reconciliation. Automated
+recovery, finality/reorg handling, fully transactional receipt/idempotency
+finalization and real PostgreSQL concurrency verification remain outstanding.
+Do not use with real funds.

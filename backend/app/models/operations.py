@@ -110,6 +110,13 @@ class MerchantChargeJob(Base):
     __table_args__ = (
         Index("idx_charge_jobs_mandate", "mandate_id", "created_at"),
         Index(
+            "uq_merchant_charge_signer_inflight",
+            "signer_address",
+            unique=True,
+            postgresql_where=text(INFLIGHT_MERCHANT_JOB_PREDICATE),
+            sqlite_where=text(INFLIGHT_MERCHANT_JOB_PREDICATE),
+        ),
+        Index(
             "uq_merchant_charge_job_inflight",
             "mandate_id",
             unique=True,
@@ -126,5 +133,7 @@ class MerchantChargeJob(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(78, 0), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     tx_hash: Mapped[str | None] = mapped_column(String(66), nullable=True)
+    signer_address: Mapped[str | None] = mapped_column(String(42), nullable=True)
+    signer_nonce: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
