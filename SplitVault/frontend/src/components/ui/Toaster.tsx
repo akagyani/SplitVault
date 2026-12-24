@@ -65,8 +65,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       <div
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:left-auto sm:right-6 sm:items-end sm:px-0"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem_+_env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6 sm:left-auto sm:right-6 sm:items-end sm:px-0"
       >
         {toasts.map((toast) => (
           <ToastView key={toast.id} toast={toast} dismiss={dismiss} />
@@ -85,7 +84,7 @@ const ICON_CLASS: Record<ToastKind, string> = {
 
 function ToastView({ toast, dismiss }: { toast: ToastItem; dismiss: (id: string) => void }) {
   const { id, kind, title, duration } = toast;
-  const lifetime = kind === "loading" ? null : (duration ?? (kind === "error" ? 9000 : 5500));
+  const lifetime = kind === "loading" ? null : (duration ?? (kind === "error" || toast.action ? null : 5500));
 
   useEffect(() => {
     if (lifetime === null) return;

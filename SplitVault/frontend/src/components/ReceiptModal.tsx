@@ -34,7 +34,7 @@ function ReceiptBody({ receipt }: { receipt: Receipt }) {
   const rows: Array<{ label: string; value: string }> = [
     { label: receipt.atLabel, value: receiptDate(receipt) },
     ...receipt.details,
-    { label: "Network", value: "Base Sepolia (test network)" },
+    { label: "Network", value: receipt.simulated ? "Local demo (off-chain)" : "Base Sepolia (test network)" },
   ];
 
   return (
@@ -98,7 +98,9 @@ function VerifyFooter({ receipt }: { receipt: Receipt }) {
           Verify on BaseScan ↗
         </button>
         <p className="mt-2 text-center text-sm text-ink-mute">
-          This payment is simulated in Demo Mode, so there&apos;s nothing on the blockchain to open yet.
+          {receipt.simulated
+            ? "This is a simulated payment. No blockchain transaction was created."
+            : "No blockchain verification link is available for this receipt."}
         </p>
       </div>
     );
@@ -107,7 +109,7 @@ function VerifyFooter({ receipt }: { receipt: Receipt }) {
   return (
     <div>
       <a href={link.url} target="_blank" rel="noopener noreferrer" className={cn(base, "bg-ink text-white hover:bg-ink-hover")}>
-        Verify on BaseScan ↗<span className="sr-only"> (opens in a new tab)</span>
+        {link.exact ? "View transaction on BaseScan" : "View contract on BaseScan"} ↗<span className="sr-only"> (opens in a new tab)</span>
       </a>
       <p className="mt-2 text-center text-sm text-ink-mute">
         {link.exact

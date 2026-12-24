@@ -7,9 +7,9 @@ import { AppProviders } from "@/providers/AppProviders";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SplitVault: split bills, send safely, cancel any subscription",
+  title: "SplitVault — shared payments, reversible transfers and spending caps",
   description:
-    "Group splits, recurring dues and mistake-proof payments on Base Sepolia. Pay with a dollar amount, never a wallet address you can't undo.",
+    "Explore shared payment pools, reversible transfers and recurring spending limits in a local demo or on the Base Sepolia test network.",
 };
 
 export const viewport: Viewport = {
