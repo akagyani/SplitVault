@@ -6,7 +6,7 @@ import { toVaultError } from "@/lib/errors";
 import { useSplitVault } from "./useSplitVault";
 
 export interface AutoList<T> {
-  /** `null` until the first load finishes. */
+  /** `null` until the first successful load for this account. */
   items: T[] | null;
   /** True only for the very first load (later refreshes keep showing the old list). */
   loading: boolean;
@@ -23,7 +23,8 @@ const DEFAULT_POLL_MS = 12_000;
  * other people's pool contributions show up without a manual refresh).
  */
 export function useAutoList<T>(fetcher: () => Promise<T[]>, pollMs: number = DEFAULT_POLL_MS): AutoList<T> {
-  const { activityVersion, userAddress, authenticated } = useSplitVault();
+  const { activityVersion, userAddress, authenticated, mode } = useSplitVault();
+  const scope = authenticated && userAddress ? `${mode}:${userAddress.toLowerCase()}` : null;
 
   // The fetcher's identity changes whenever balances or busy state change; read it through a ref.
   const fetcherRef = useRef(fetcher);
@@ -31,35 +32,33 @@ export function useAutoList<T>(fetcher: () => Promise<T[]>, pollMs: number = DEF
     fetcherRef.current = fetcher;
   });
 
-  const [items, setItems] = useState<T[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<{ scope: string; items: T[] | null; error: string | null } | null>(null);
   const [manual, setManual] = useState(0);
-  const latest = useRef(0);
-
-  // A different user means a different list: start from scratch.
-  useEffect(() => {
-    setItems(null);
-    setError(null);
-    setLoading(true);
-  }, [userAddress]);
 
   useEffect(() => {
-    if (!authenticated || !userAddress) return;
+    if (!scope) {
+      setState(null);
+      return;
+    }
     let cancelled = false;
+    let running = false;
 
     const load = async () => {
-      const ticket = ++latest.current;
+      if (running) return;
+      running = true;
       try {
         const next = await fetcherRef.current();
-        if (cancelled || ticket !== latest.current) return;
-        setItems(next);
-        setError(null);
+        if (!cancelled) setState({ scope, items: next, error: null });
       } catch (failure) {
-        if (cancelled || ticket !== latest.current) return;
-        setError(toVaultError(failure).message);
+        if (!cancelled) {
+          setState((previous) => ({
+            scope,
+            items: previous?.scope === scope ? previous.items : null,
+            error: toVaultError(failure).message,
+          }));
+        }
       } finally {
-        if (!cancelled && ticket === latest.current) setLoading(false);
+        running = false;
       }
     };
 
@@ -71,8 +70,9 @@ export function useAutoList<T>(fetcher: () => Promise<T[]>, pollMs: number = DEF
       cancelled = true;
       clearInterval(timer);
     };
-  }, [authenticated, userAddress, activityVersion, manual, pollMs]);
+  }, [scope, activityVersion, manual, pollMs]);
 
   const reload = useCallback(() => setManual((value) => value + 1), []);
-  return { items, loading, error, reload };
+  const current = state?.scope === scope ? state : null;
+  return { items: current?.items ?? null, loading: scope !== null && !current, error: current?.error ?? null, reload };
 }

@@ -89,14 +89,14 @@ export function GroupPoolsTab() {
         }
       />
 
-      {pools.error ? <InlineError message={pools.error} onRetry={pools.reload} /> : null}
+      {pools.error ? <InlineError message={pools.items !== null ? `Showing last loaded pools. ${pools.error}` : pools.error} onRetry={pools.reload} /> : null}
 
       {pools.loading ? (
         <div className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading pools">
           <Skeleton className="h-72" />
           <Skeleton className="h-72" />
         </div>
-      ) : pools.items && pools.items.length === 0 ? (
+      ) : pools.items === null || (pools.error && pools.items.length === 0) ? null : pools.items.length === 0 ? (
         <EmptyState
           icon={<Users aria-hidden className="size-6" />}
           title="No pools yet"

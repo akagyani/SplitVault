@@ -66,14 +66,14 @@ export function ReversibleSendTab() {
         <SendForm />
 
         <div className="flex flex-col gap-8">
-          {transfers.error ? <InlineError message={transfers.error} onRetry={transfers.reload} /> : null}
+          {transfers.error ? <InlineError message={transfers.items !== null ? `Showing last loaded transfers. ${transfers.error}` : transfers.error} onRetry={transfers.reload} /> : null}
 
           {transfers.loading ? (
             <div aria-busy="true" aria-label="Loading transfers" className="flex flex-col gap-3">
               <Skeleton className="h-36" />
               <Skeleton className="h-36" />
             </div>
-          ) : outgoing.length === 0 && incoming.length === 0 ? (
+          ) : transfers.items === null || (transfers.error && transfers.items.length === 0) ? null : outgoing.length === 0 && incoming.length === 0 ? (
             <EmptyState icon={<Send aria-hidden className="size-6" />} title="No transfers yet">
               Send some demo dollars to a friend. You&apos;ll see the undo countdown here, and anything sent to you shows up too.
             </EmptyState>
@@ -111,7 +111,7 @@ function TransferList({ heading, items, now, empty }: { heading: string; items: 
 /* -------------------------------------------------------------------------- */
 
 function SendForm() {
-  const { usdcBalance, userAddress, initiateReversibleTransfer } = useSplitVault();
+  const { usdcBalance, balanceStatus, userAddress, initiateReversibleTransfer } = useSplitVault();
   const { run, pendingKey, locked } = useTxRunner();
   const now = useNow();
 
@@ -134,9 +134,11 @@ function SendForm() {
         : null,
     amount: !amountOk
       ? "Enter an amount to send."
-      : parsed > usdcBalance
-        ? `You have ${formatUSDC(usdcBalance)}. Add demo funds from the top bar or send less.`
-        : null,
+      : balanceStatus !== "ready"
+        ? "Refresh your wallet balance before sending."
+        : parsed > usdcBalance
+          ? `You have ${formatUSDC(usdcBalance)}. Add demo funds from the top bar or send less.`
+          : null,
   };
   const valid = !errors.recipient && !errors.amount;
   const friendName = recipientValid ? knownName(trimmed) : null;
@@ -165,7 +167,7 @@ function SendForm() {
             refId: res.data.transferId,
             event: "sent",
             title: `Payment to ${who}`,
-            summary: `${formatUSDC(parsed)} is held in escrow for ${span}. ${who} receives it when the timer ends unless you undo it first.`,
+            summary: `${formatUSDC(parsed)} is held in escrow for ${span}. ${who} can receive it after finalization if it is not cancelled first.`,
             amount: parsed,
             direction: "out",
             statusLabel: "In undo window",
@@ -214,11 +216,13 @@ function SendForm() {
         value={amount}
         onValueChange={setAmount}
         action={
-          usdcBalance > 0n ? (
+          balanceStatus === "ready" && usdcBalance > 0n ? (
             <QuickFill onClick={() => setAmount(plainAmount(usdcBalance))}>Max</QuickFill>
           ) : undefined
         }
-        hint={`Your balance is ${formatUSDC(usdcBalance)}.`}
+        hint={balanceStatus === "ready"
+          ? `Your balance is ${formatUSDC(usdcBalance)}.`
+          : "Refresh your wallet balance from the top bar before sending."}
         error={shown(errors.amount)}
       />
 
@@ -240,7 +244,7 @@ function SendForm() {
         </span>
       </p>
 
-      <Button type="submit" size="lg" fullWidth loading={pendingKey === "send"} disabled={locked && pendingKey !== "send"} icon={<Send aria-hidden className="size-4" />}>
+      <Button type="submit" size="lg" fullWidth loading={pendingKey === "send"} disabled={balanceStatus !== "ready" || (locked && pendingKey !== "send")} icon={<Send aria-hidden className="size-4" />}>
         {amountOk ? `Send ${formatUSDC(parsed)}` : "Send money"}
       </Button>
     </form>

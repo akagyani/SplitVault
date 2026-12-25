@@ -254,6 +254,10 @@ export interface VaultSession {
 
 export interface VaultController {
   usdcBalance: bigint;
+  /** Never treat the placeholder balance as a verified zero. */
+  balanceStatus: "loading" | "ready" | "stale" | "unavailable";
+  /** Whether an initial or subsequent balance request is in flight. */
+  balanceRefreshing: boolean;
   /** Unix seconds when the faucet can next be claimed, or `null` if unknown / not signed in. */
   faucetAvailableAt: number | null;
   /** Name of the action currently in flight, if any. */

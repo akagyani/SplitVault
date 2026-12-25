@@ -44,6 +44,23 @@ Never use real funds. These are manual acceptance checks, not an accessibility c
 - Sign out and confirm account-specific controls and receipts reset as expected.
 - Repeat with reduced-motion enabled. Confirm the UI remains usable.
 
+## Dashboard data recovery
+
+- Sign in with a fresh account; while the balance is loading, do not show a verified zero.
+  Once the check succeeds, a genuine zero is valid.
+- In configured testnet mode, simulate an unsuccessful RPC request before the
+  first successful balance/list load. Expect an unavailable balance and a retryable
+  list error, not a zero balance or "No transfers yet".
+- After a successful load, fail a subsequent RPC request. Retain the last known
+  balance and list results, explicitly marked as stale. Do not allow balance-dependent
+  send/pay actions or faucet claims until the balance/cooldown read succeeds again.
+- Restore connectivity and refresh; errors clear after successful reads.
+- Throttle requests and complete a successful write during an earlier balance request.
+  Only the latest request may update the balance.
+- Sign out during a request, then sign back in. Old responses must not overwrite current data.
+- Verify normal demo and testnet transactions and genuine empty lists still work.
+  Browser offline mode alone does not simulate RPC errors in the local-only demo engine.
+
 ## Automated checks
 
 From the frontend directory: npm run lint, npx tsc --noEmit, npm run build.

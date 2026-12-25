@@ -62,14 +62,14 @@ export function RecurringTab() {
         <CreateForm />
 
         <div className="flex flex-col gap-8">
-          {mandates.error ? <InlineError message={mandates.error} onRetry={mandates.reload} /> : null}
+          {mandates.error ? <InlineError message={mandates.items !== null ? `Showing last loaded subscriptions. ${mandates.error}` : mandates.error} onRetry={mandates.reload} /> : null}
 
           {mandates.loading ? (
             <div aria-busy="true" aria-label="Loading subscriptions" className="flex flex-col gap-4">
               <Skeleton className="h-52" />
               <Skeleton className="h-52" />
             </div>
-          ) : paying.length === 0 && collecting.length === 0 ? (
+          ) : mandates.items === null || (mandates.error && mandates.items.length === 0) ? null : paying.length === 0 && collecting.length === 0 ? (
             <EmptyState icon={<Repeat aria-hidden className="size-6" />} title="No subscriptions yet">
               Set up dues for a club, a gym or a streaming service. You choose the cap and the billing cycle, and you can revoke it whenever you like.
             </EmptyState>

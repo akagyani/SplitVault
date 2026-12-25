@@ -37,7 +37,7 @@ export function PayShareModal({ target, onClose }: { target: PayShareTarget | nu
 
 function PayShareBody({ target, onDone }: { target: PayShareTarget; onDone: () => void }) {
   const { pool, amount } = target;
-  const { usdcBalance, contributeToPool, userAddress } = useSplitVault();
+  const { usdcBalance, balanceStatus, balanceRefreshing, refreshBalance, contributeToPool, userAddress } = useSplitVault();
   const { run, pendingKey, locked } = useTxRunner();
   const faucet = useDemoFaucet();
   const now = useNow();
@@ -99,10 +99,29 @@ function PayShareBody({ target, onDone }: { target: PayShareTarget; onDone: () =
 
       <div className="mt-6 flex items-center justify-between rounded-control bg-canvas px-4 py-3 text-[15px]">
         <span className="text-ink-soft">Your balance</span>
-        <span className="font-semibold tabular-nums">{formatUSDC(usdcBalance)}</span>
+        <span role="status" className="text-right font-semibold tabular-nums">
+          {balanceStatus === "ready"
+            ? formatUSDC(usdcBalance)
+            : balanceStatus === "stale"
+              ? `Last known: ${formatUSDC(usdcBalance)}`
+              : balanceStatus === "loading" ? "Loading…" : "Unavailable"}
+        </span>
       </div>
 
-      {enough ? (
+      {balanceStatus !== "ready" ? (
+        <div className="mt-4 rounded-control bg-canvas p-4">
+          <p role="status" className="text-sm text-ink-soft">Refresh your balance before paying.</p>
+          <Button
+            variant="outline"
+            fullWidth
+            className="mt-3"
+            loading={balanceRefreshing}
+            onClick={() => void refreshBalance().catch(() => undefined)}
+          >
+            Refresh balance
+          </Button>
+        </div>
+      ) : enough ? (
         <Button size="lg" fullWidth className="mt-4" loading={pendingKey === "pay"} disabled={locked && pendingKey !== "pay"} onClick={pay}>
           Pay {formatUSDC(amount)}
         </Button>
