@@ -69,6 +69,8 @@ class RequestLoggingMiddleware:
             await response(scope, receive, send_with_id)
         finally:
             try:
+                if status_code is None and outcome == "completed":
+                    outcome = "incomplete"
                 # Matched route templates are application-defined. Unmatched
                 # paths may contain arbitrary credentials or identifiers.
                 matched_route = scope.get("route")
@@ -87,7 +89,7 @@ class RequestLoggingMiddleware:
 
                 if outcome == "failed" or (status_code is not None and status_code >= 500):
                     logger.error("http_request_completed", **fields)
-                elif outcome == "cancelled" or (status_code is not None and status_code >= 400):
+                elif outcome in {"cancelled", "incomplete"} or (status_code is not None and status_code >= 400):
                     logger.warning("http_request_completed", **fields)
                 else:
                     logger.info("http_request_completed", **fields)

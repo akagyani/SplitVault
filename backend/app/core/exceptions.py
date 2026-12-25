@@ -27,8 +27,13 @@ class NotFoundError(AppError):
 
 
 class RateLimitError(AppError):
-    def __init__(self, message: str = "Too many requests. Wait a minute and try again.") -> None:
+    def __init__(
+        self,
+        message: str = "Too many requests. Wait a minute and try again.",
+        retry_after_seconds: int = 60,
+    ) -> None:
         super().__init__(message, code="rate-limited", status_code=429)
+        self.retry_after_seconds = max(1, retry_after_seconds)
 
 
 class ConflictError(AppError):

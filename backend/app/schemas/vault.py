@@ -109,9 +109,19 @@ class ReceiptDetailDto(BaseModel):
     value: str
 
 
+class ReceiptDetailCreateDto(ReceiptDetailDto):
+    # Limit new writes without rejecting older stored receipts on reads.
+    label: str = Field(max_length=128)
+    value: str = Field(max_length=1024)
+
+
+def _is_uint256(value: str) -> bool:
+    return value.isascii() and bool(DIGITS_RE.fullmatch(value)) and int(value) <= 2**256 - 1
+
+
 class ReceiptCreateRequest(BaseModel):
     kind: Literal["pool", "transfer", "subscription", "funds"]
-    refId: str | None = None
+    refId: str | None = Field(default=None, max_length=64)
     event: str = Field(min_length=1, max_length=64)
     title: str = Field(min_length=1, max_length=256)
     summary: str = Field(min_length=1, max_length=1000)
@@ -119,22 +129,22 @@ class ReceiptCreateRequest(BaseModel):
     direction: Literal["out", "in", "none"] = "none"
     statusLabel: str = Field(min_length=1, max_length=64)
     tone: Literal["success", "pending", "neutral", "danger"]
-    at: int = Field(ge=0)
+    at: int = Field(ge=0, le=2**63 - 1)
     atLabel: str = Field(default="Date", min_length=1, max_length=64)
     hash: str | None = None
-    details: list[ReceiptDetailDto] = Field(default_factory=list)
+    details: list[ReceiptDetailCreateDto] = Field(default_factory=list, max_length=32)
 
     @field_validator("amount")
     @classmethod
     def _validate_amount(cls, v: str | None) -> str | None:
-        if v is not None and not DIGITS_RE.match(v):
+        if v is not None and not _is_uint256(v):
             raise ValueError("Amount must be a non-negative integer string.")
         return v
 
     @field_validator("hash")
     @classmethod
     def _validate_hash(cls, v: str | None) -> str | None:
-        if v is not None and not TX_HASH_RE.match(v):
+        if v is not None and not TX_HASH_RE.fullmatch(v):
             raise ValueError("Invalid transaction hash.")
         return v
 
@@ -173,14 +183,14 @@ class MerchantChargeRequest(BaseModel):
     @field_validator("mandateId")
     @classmethod
     def _validate_mandate_id(cls, v: str) -> str:
-        if not DIGITS_RE.match(v):
+        if not _is_uint256(v):
             raise ValueError("Choose a subscription to charge.")
         return v
 
     @field_validator("amount")
     @classmethod
     def _validate_charge_amount(cls, v: str | None) -> str | None:
-        if v is not None and not DIGITS_RE.match(v):
+        if v is not None and not _is_uint256(v):
             raise ValueError("That amount isn't valid.")
         return v
 
