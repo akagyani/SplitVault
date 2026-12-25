@@ -63,5 +63,9 @@ Never use real funds. These are manual acceptance checks, not an accessibility c
 
 ## Automated checks
 
-From the frontend directory: npm run lint, npx tsc --noEmit, npm run build.
+From the frontend directory: `npm run lint`, `npx tsc --noEmit`, and
+`npm run test:e2e` (after `npx playwright install chromium`). The latter builds
+the demo production bundle and exercises key payment flows in Chromium.
+Manual checks are still needed for live Privy/testnet behavior, other browsers,
+network failure simulation and accessibility review.
 The existing dependency advisory remains a release blocker even if builds pass.
