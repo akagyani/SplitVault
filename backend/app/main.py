@@ -12,6 +12,7 @@ from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.core.logging import configure_logging, get_logger
+from app.core.request_logging import RequestLoggingMiddleware
 from app.db.session import dispose_engine
 from app.workers.indexer import run_worker
 
@@ -50,12 +51,16 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
+    # CORS stays outside the request middleware so sanitized error responses
+    # also receive CORS headers. Preflight is handled directly by CORS.
+    app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Internal-Service-Key"],
+        expose_headers=["X-Request-ID"],
     )
 
     @app.exception_handler(AppError)

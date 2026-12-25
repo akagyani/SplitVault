@@ -160,7 +160,7 @@ class MerchantPaymentService:
             )
 
         job_id = job.id
-        logger.info("merchant_charge_pending", job_id=job_id, mandate_id=mandate_id, amount=str(charge_amount))
+        logger.info("merchant_charge_pending", job_id=job_id, mandate_id=mandate_id)
 
         # Recheck an idempotency result after acquiring the reservation.
         if idempotency_key:
