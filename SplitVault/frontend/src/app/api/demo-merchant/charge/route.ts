@@ -1,15 +1,27 @@
 import { NextResponse } from "next/server";
+import { readLimitedBody, RequestBodyError } from "@/lib/server/limitedBody";
 
 /** Authenticated adapter: all live demo signing and ownership checks belong to FastAPI. */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const RPC_TIMEOUT_MS = 10_000;
+const CHARGE_BODY_LIMIT = 16 * 1024;
+const BODY_READ_TIMEOUT_MS = 10_000;
 
 type ChargeResponse = { hash: string } | { error: string; code: string };
 
-function reply(status: number, body: ChargeResponse) {
-  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+function reply(status: number, body: ChargeResponse, upstreamHeaders?: Headers) {
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  const requestId = upstreamHeaders?.get("x-request-id");
+  if (requestId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    headers["X-Request-ID"] = requestId;
+  }
+  const retryAfter = upstreamHeaders?.get("retry-after");
+  if (status === 429 && retryAfter && /^[1-9][0-9]{0,4}$/.test(retryAfter)) {
+    headers["Retry-After"] = retryAfter;
+  }
+  return NextResponse.json(body, { status, headers });
 }
 
 export async function POST(request: Request) {
@@ -29,8 +41,11 @@ export async function POST(request: Request) {
 
   let rawBody: string;
   try {
-    rawBody = await request.text();
-  } catch {
+    rawBody = await readLimitedBody(request, CHARGE_BODY_LIMIT, BODY_READ_TIMEOUT_MS);
+  } catch (error) {
+    if (error instanceof RequestBodyError) {
+      return reply(error.status, { error: error.message, code: error.code });
+    }
     return reply(400, { error: "That request wasn't understood.", code: "bad-request" });
   }
 
@@ -56,15 +71,15 @@ export async function POST(request: Request) {
       | { hash?: unknown; error?: unknown; code?: unknown }
       | null;
     if (upstream.ok && typeof data?.hash === "string" && /^0x[0-9a-fA-F]{64}$/.test(data.hash)) {
-      return reply(upstream.status, { hash: data.hash });
+      return reply(upstream.status, { hash: data.hash }, upstream.headers);
     }
     if (!upstream.ok && typeof data?.error === "string" && typeof data.code === "string") {
-      return reply(upstream.status, { error: data.error, code: data.code });
+      return reply(upstream.status, { error: data.error, code: data.code }, upstream.headers);
     }
     return reply(upstream.ok ? 502 : upstream.status, {
       error: "The demo merchant service returned an invalid response.",
       code: "merchant",
-    });
+    }, upstream.headers);
   } catch {
     return reply(503, {
       error: "The demo merchant service is temporarily unavailable. Check the subscription before retrying.",

@@ -16,6 +16,14 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:3000"
 
+    # Process-local API admission budgets (fixed 60-second windows).
+    api_rate_peer_per_minute: int = Field(default=120, ge=1, le=100_000)
+    api_rate_sensitive_per_minute: int = Field(default=30, ge=1, le=100_000)
+    api_rate_global_per_minute: int = Field(default=2400, ge=1, le=1_000_000)
+    api_rate_max_peers: int = Field(default=4096, ge=1, le=65_536)
+    api_max_body_bytes: int = Field(default=65_536, ge=1024, le=1_048_576)
+    api_body_timeout_seconds: float = Field(default=10.0, gt=0, le=120)
+
     # Database (Supabase PostgreSQL / asyncpg)
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/splitvault"
     database_direct_url: str | None = None

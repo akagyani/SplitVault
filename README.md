@@ -65,7 +65,10 @@ smoke job in Backend CI checks the API and migrated shared database without
 wallet keys or external RPC requests.
 The API also provides structured request logs with response IDs and timings;
 see the [operations guide](backend/OPERATIONS.md#request-correlation-and-structured-logs)
-for diagnostics and log privacy limitations.
+for diagnostics and log privacy limitations. Configurable
+[API admission controls](backend/OPERATIONS.md#api-admission-control-and-request-limits)
+bound per-process request rates and body size/time before authentication or
+blockchain work; public deployments still need gateway-level protection.
 
 ### Browser end-to-end tests
 

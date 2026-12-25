@@ -9,8 +9,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
+from app.core.api_guard import APIGuardMiddleware
 from app.core.config import Settings, get_settings
-from app.core.exceptions import AppError
+from app.core.exceptions import AppError, RateLimitError
 from app.core.logging import configure_logging, get_logger
 from app.core.request_logging import RequestLoggingMiddleware
 from app.db.session import dispose_engine
@@ -53,6 +54,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     # CORS stays outside the request middleware so sanitized error responses
     # also receive CORS headers. Preflight is handled directly by CORS.
+    app.add_middleware(APIGuardMiddleware, settings=settings)
     app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(
         CORSMiddleware,
@@ -60,15 +62,18 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Internal-Service-Key"],
-        expose_headers=["X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
 
     @app.exception_handler(AppError)
     async def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
+        headers = {"Cache-Control": "no-store"}
+        if isinstance(exc, RateLimitError):
+            headers["Retry-After"] = str(exc.retry_after_seconds)
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": exc.message, "code": exc.code},
-            headers={"Cache-Control": "no-store"},
+            headers=headers,
         )
 
     @app.exception_handler(RequestValidationError)

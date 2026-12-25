@@ -67,8 +67,8 @@ details. An already-started response cannot safely be replaced.
 Allowed browser origins can read the response ID via CORS. CORS preflight
 requests are handled outside this logging middleware; a reverse proxy may
 also generate responses that never enter the app. The ID is scoped to this
-backend request, not propagated across every service or through the frontend
-adapter.
+backend request, not propagated across every service. The Next.js merchant
+adapter forwards a valid backend-generated request ID and bounded retry delay.
 
 The worker logs successful tick duration, per-contract event counts, and
 failure duration/type, consecutive failures and retry delay. Request logs
@@ -87,6 +87,48 @@ aggregation, alerting, retention policy and distributed tracing are not yet
 configured. For a deployed testnet instance, begin with alerts on sustained
 5xx responses, slow requests, readiness failure, repeated indexer failures
 and growing cursor lag; investigate before retrying any uncertain payment.
+
+## API admission control and request limits
+
+The API uses a bounded, process-local fixed-window limiter before route
+authentication, database access, or RPC calls. Failed authentication and
+unmatched paths consume admission budget. The existing database-backed limit
+of 12 merchant charge attempts per authenticated user per minute remains
+independent.
+
+| Environment variable | Default | Meaning |
+| --- | ---: | --- |
+| `API_RATE_PEER_PER_MINUTE` | 120 | All admitted HTTP requests per peer |
+| `API_RATE_SENSITIVE_PER_MINUTE` | 30 | Non-read methods and health diagnostics per peer |
+| `API_RATE_GLOBAL_PER_MINUTE` | 2400 | Total admitted requests per API process |
+| `API_RATE_MAX_PEERS` | 4096 | Maximum tracked peers per window |
+| `API_MAX_BODY_BYTES` | 65536 | Maximum request body bytes |
+| `API_BODY_TIMEOUT_SECONDS` | 10 | Total request body read time in seconds |
+
+Exceeding admission limits returns 429 with `Retry-After` (seconds). A full
+peer table denies new peers until the next window rather than evicting
+active counters. Invalid declared lengths return 400; oversized bodies,
+including streamed bodies, return 413; stalled uploads return 408. Exact GET
+liveness and readiness probes bypass rate admission but not body limits.
+CORS preflight is handled outside the guard. The Next.js merchant adapter
+additionally bounds its incoming body to 16 KiB and 10 seconds, and does not
+automatically retry charges. A 429 does not mean a previously submitted
+payment failed: check the existing job/receipt before retrying.
+
+Peer identity is the ASGI client address (IPv4 or IPv6 /64); the guard does
+not parse forwarding headers. Only configure server-side forwarded-header
+trust for explicitly trusted reverse proxies. Do not trust arbitrary
+internet-supplied forwarding headers. NAT clients or users behind the Next.js
+adapter can share one peer budget. Treat these limits as testnet defaults and
+measure normal legitimate traffic before adjusting them.
+
+This is not distributed throttling or DDoS protection. Fixed windows allow
+bursts at boundaries; budgets are independent across worker processes and
+reset on restart. Deploy public services behind a trusted gateway with
+shared rate limits, connection/concurrency limits and request size/time
+limits. Restrict diagnostic/probe access at the network layer. Monitor 429
+rates and readiness alongside legitimate traffic and avoid logging sensitive
+request content.
 
 ## Indexer Worker (`app/workers/indexer.py`)
 - Monitors `DemoUSDC`, `GroupPoolEscrow`, `ReversibleTransfer`, and `RecurringAllowance`.
