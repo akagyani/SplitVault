@@ -1,5 +1,7 @@
 """Health and readiness endpoints."""
 
+import asyncio
+
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy import text
 
@@ -10,6 +12,29 @@ from app.schemas.vault import HealthResponse
 from app.services.blockchain.contracts import ContractReadService
 
 router = APIRouter(tags=["health"])
+
+
+@router.get("/livez")
+async def liveness(response: Response) -> dict[str, bool]:
+    """Cheap process probe: no database, RPC, credentials or worker checks."""
+    response.headers["Cache-Control"] = "no-store"
+    return {"ok": True}
+
+
+@router.get("/readyz")
+async def readiness(
+    response: Response,
+    repo: VaultRepository = Depends(get_vault_repo),
+) -> dict[str, bool]:
+    """Bounded database readiness check; independent of external RPC health."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        async with asyncio.timeout(3):
+            await repo.session.execute(text("SELECT 1"))
+    except Exception:
+        response.status_code = 503
+        return {"ok": False}
+    return {"ok": True}
 
 
 @router.get("/health", response_model=HealthResponse)

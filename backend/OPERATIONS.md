@@ -1,5 +1,35 @@
 # SplitVault Backend — Operations
 
+## Deployment health and diagnostics
+
+| Endpoint | Purpose | Expected response |
+| --- | --- | --- |
+| `GET /api/v1/livez` | API process responds | 200, no external dependencies |
+| `GET /api/v1/readyz` | Database connection/query works | 200 or 503; query bounded to 3 seconds |
+| `GET /api/v1/health` | Existing DB, RPC and indexer-lag diagnostics | 503 on DB error; RPC error is reported in the body |
+
+Use liveness and readiness for orchestrator probes. Readiness alone does not
+establish that all migrations, RPC calls, or payment flows work; the Compose
+startup requires a successful migration and CI checks the migrated table.
+Monitor RPC status, indexer tick failures, and cursor lag separately. A running
+indexer process is not proof that it is progressing; the old import-only
+container health check has been removed. No automatic payment retries or
+worker failover are introduced.
+
+For the local stack, run from `backend/`:
+
+```bash
+docker compose --env-file .env.docker ps --all
+docker compose --env-file .env.docker logs --tail=50 api indexer
+```
+
+If migration fails, inspect its logs before retrying. Do not delete the database
+volume or bypass the migration gate. Before upgrades to the schema, stop the
+API/indexer, back up the intended database and follow the reservation safety
+instructions below. Keep logs private; they may include identifiers and RPC
+errors. Never share complete rendered Compose configuration or environment
+dumps as they can contain credentials.
+
 ## Indexer Worker (`app/workers/indexer.py`)
 - Monitors `DemoUSDC`, `GroupPoolEscrow`, `ReversibleTransfer`, and `RecurringAllowance`.
 - Uses `INDEXER_CONFIRMATIONS=2` behind chain head and verifies `cursor.last_block_hash` every tick.

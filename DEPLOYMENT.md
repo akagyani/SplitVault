@@ -28,14 +28,21 @@
 
 ---
 
-## 3. Dedicated Container Deployment (Docker / Paid Workers)
-When running the indexer as a separate container, leave `ENABLE_EMBEDDED_INDEXER=false`:
-```bash
-cd backend
-docker build -f Dockerfile -t splitvault-api:latest .
-docker build -f Dockerfile.indexer -t splitvault-indexer:latest .
-docker compose up -d
-```
-- `db` and `indexer` run exclusively on the isolated `internal` Docker network.
-- `api` bridges `public` and `internal` networks on `API_PORT` (default `8000`).
-- `indexer` does **not** receive `DEMO_MERCHANT_PRIVATE_KEY`, `KEEPER_PRIVATE_KEY`, `PRIVY_APP_SECRET`, or `INTERNAL_SERVICE_KEY`.
+## 3. Local Container Development (Docker Compose)
+
+Follow [the Docker Compose guide](backend/README.md#option-3--docker-compose-local-postgresql)
+to configure `backend/.env.docker`, build the images and start the local stack.
+Compose uses its bundled PostgreSQL database, waits for a successful Alembic
+migration, and binds the API to loopback. The database is isolated from external
+networks; API and indexer are on an additional egress-capable network so they
+can reach the RPC (and the API can reach Privy). The indexer receives no signer
+or authentication secrets.
+
+For managed cloud deployment, build the API and indexer images separately with
+`backend/` as the build context. Configure the intended managed database URLs
+in the hosting platform, run migrations once as a separate step, and use
+`/api/v1/readyz` as the API readiness probe and `/api/v1/livez` for liveness.
+Keep `ENABLE_EMBEDDED_INDEXER=false` when using a separate indexer; run only one
+active indexer. The Compose stack is a local/testnet development configuration,
+not a hardened public deployment. See [operations](backend/OPERATIONS.md) for
+reservation reconciliation and database migration precautions.

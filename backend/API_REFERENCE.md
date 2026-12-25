@@ -4,6 +4,8 @@ Base URL: `/api/v1` · Errors: `{ "error": string, "code": string }` · `uint256
 
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/livez` | Public | Process liveness; no DB or RPC |
+| `GET` | `/api/v1/readyz` | Public | Bounded database query; 503 when unavailable |
 | `GET` | `/api/v1/health` | Public | DB, RPC, and indexer cursor lag status |
 | `POST` | `/api/v1/auth/session` | Privy JWT (`Bearer`) | Verifies JWT, resolves Privy wallets, upserts `users` + `wallets` |
 | `GET` | `/api/v1/pools` | Optional Privy JWT | Paginated `GroupPoolEscrow` pools + `myContribution` |
