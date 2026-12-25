@@ -1,66 +1,70 @@
-## Foundry
+# SplitVault smart contracts
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+Solidity 0.8.24 contracts for programmable payments on Base Sepolia. These are a
+testnet prototype, not independently audited production contracts.
 
-Foundry consists of:
+| Contract | Role |
+|---|---|
+| `src/DemoUSDC.sol` | Permissionless, six-decimal demo token; no cash value. |
+| `src/GroupPoolEscrow.sol` | Collects funds for a vendor and supports pull refunds when a pool is cancelled or expires. |
+| `src/ReversibleTransfer.sol` | Holds transfers in escrow during an undo window; the sender can cancel or release early. |
+| `src/RecurringAllowance.sol` | Allows a designated payee to pull a capped payment per period until the payer revokes the mandate. |
 
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
+## Local development
 
-## Documentation
+Install [Foundry](https://getfoundry.sh/) and run the following from this directory.
+Install the pinned dependencies only if they are not already present:
 
-https://book.getfoundry.sh/
-
-## Usage
-
-### Build
-
-```shell
-$ forge build
+```bash
+forge install --no-git foundry-rs/forge-std@f3dae6e6ee381f25eb6a246f7da9b85c91a68219 OpenZeppelin/openzeppelin-contracts@cab19933c33c2ad1d4c7a84864a3601dddfd16f3
+forge build
+forge test -vvv
+forge fmt --check
 ```
 
-### Test
+No RPC URL, private key, API credentials, or deployed contracts are required to
+run the local tests.
 
-```shell
-$ forge test
+## Test coverage areas
+
+- `test/SplitVault.t.sol`: contract lifecycle, authorization, boundary conditions,
+  exact refunds, settlement, allowance and balance failures, and fuzz tests.
+- `test/SplitVaultAudit.t.sol`: adversarial token behavior, randomized flows,
+  and stateful invariants over multiple pools, transfers and mandates.
+
+Default configuration in `foundry.toml` runs 512 cases per fuzz test and 128
+sequences of 64 handler calls per invariant check. Expected invalid charge
+attempts assert the precise revert; unexpected handler reverts fail the suite.
+
+Run the invariant suite alone:
+
+```bash
+forge test --match-contract SplitVaultInvariantTest -vv
 ```
 
-### Format
+For a deeper local run:
 
-```shell
-$ forge fmt
+```bash
+FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=128 forge test --match-contract SplitVaultInvariantTest -vv
 ```
 
-### Gas Snapshots
+PowerShell equivalent:
 
-```shell
-$ forge snapshot
+```powershell
+$env:FOUNDRY_INVARIANT_RUNS = "256"
+$env:FOUNDRY_INVARIANT_DEPTH = "128"
+forge test --match-contract SplitVaultInvariantTest -vv
+Remove-Item Env:FOUNDRY_INVARIANT_RUNS, Env:FOUNDRY_INVARIANT_DEPTH
 ```
 
-### Anvil
+The stateful model uses a fixed set of funded actors and the demo ERC-20.
+It checks per-record and aggregate escrow accounting, payout/refund destinations,
+and recurring charge totals, time limits and revocation. This is bounded testing,
+not a formal proof or an independent security audit. Arbitrary ERC-20 behavior
+(e.g. fee-on-transfer or rebasing tokens) is not supported by these assumptions.
 
-```shell
-$ anvil
-```
+## Deployment
 
-### Deploy
-
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
-
-### Cast
-
-```shell
-$ cast <subcommand>
-```
-
-### Help
-
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+The deployment script is `script/DeploySplitVault.s.sol`. See the
+[testnet deployment guide](../README.md) for configuration. Use disposable
+testnet credentials only, never real funds. CI does not broadcast transactions.

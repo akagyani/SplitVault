@@ -44,7 +44,7 @@ forge test -vvv
 forge fmt --check
 ```
 
-These build, unit-test, and formatting checks run in Smart Contract CI for contract-related pushes to `main`, every pull request targeting `main`, and manual dispatch. They need no `.env`, RPC endpoint, wallet key, or API token; deployment scripts are not run by CI.
+These build, unit-test, fuzz, stateful invariant, and formatting checks run in Smart Contract CI for contract-related pushes to `main`, every pull request targeting `main`, and manual dispatch. They need no `.env`, RPC endpoint, wallet key, or API token; deployment scripts are not run by CI.
 
 For backend development, from the **repository root**:
 
