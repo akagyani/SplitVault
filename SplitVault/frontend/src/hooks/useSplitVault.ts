@@ -53,44 +53,82 @@ export function useSplitVault(): SplitVaultApi {
 
 const BALANCE_POLL_MS = 20_000;
 
+type BalanceSnapshot = {
+  backend: VaultBackend;
+  balance: bigint | null;
+  availableAt: number | null;
+  checking: boolean;
+  failed: boolean;
+};
+
 /**
  * Wraps a {@link VaultBackend} with React state: balance polling, "busy" tracking, friendly errors,
  * and an `activityVersion` that ticks after each successful write. Used by both the live and demo bridges.
  */
 export function useVaultController(backend: VaultBackend | null): VaultController {
-  const [usdcBalance, setUsdcBalance] = useState(0n);
-  const [faucetAvailableAt, setFaucetAvailableAt] = useState<number | null>(null);
+  const [snapshot, setSnapshot] = useState<BalanceSnapshot | null>(null);
+  // Scope cached data to the backend instance (including account/chain changes).
+  const current = backend && snapshot?.backend === backend ? snapshot : null;
+  const usdcBalance = current?.balance ?? 0n;
+  const faucetAvailableAt = current?.availableAt ?? null;
+  const balanceStatus: VaultController["balanceStatus"] = current?.failed
+    ? current.balance === null ? "unavailable" : "stale"
+    : !current || current.balance === null ? "loading" : "ready";
+  const balanceRefreshing = backend !== null && (current?.checking ?? true);
   const [busy, setBusy] = useState<ActionName | null>(null);
   const [activityVersion, setActivityVersion] = useState(0);
 
   const backendRef = useRef<VaultBackend | null>(backend);
   const inFlight = useRef(0);
+  const balanceRequest = useRef(0);
+  const balancePending = useRef(false);
 
   useEffect(() => {
     backendRef.current = backend;
+    return () => {
+      backendRef.current = null;
+      balanceRequest.current += 1;
+      balancePending.current = false;
+    };
   }, [backend]);
 
   const refreshBalance = useCallback(async () => {
-    if (!backend) return;
+    if (!backend || backendRef.current !== backend) return;
+    const ticket = ++balanceRequest.current;
+    balancePending.current = true;
+    const isLatest = () => backendRef.current === backend && balanceRequest.current === ticket;
+    setSnapshot((previous) =>
+      previous?.backend === backend
+        ? { ...previous, checking: true }
+        : { backend, balance: null, availableAt: null, checking: true, failed: false },
+    );
     try {
       const [balance, availableAt] = await Promise.all([backend.getBalance(), backend.getFaucetAvailableAt()]);
-      if (backendRef.current !== backend) return; // the user changed while we were fetching
-      setUsdcBalance(balance);
-      setFaucetAvailableAt(availableAt);
+      if (!isLatest()) return;
+      setSnapshot({ backend, balance, availableAt, checking: false, failed: false });
     } catch (error) {
+      if (isLatest()) {
+        setSnapshot((previous) =>
+          previous?.backend === backend
+            ? { ...previous, checking: false, failed: true }
+            : { backend, balance: null, availableAt: null, checking: false, failed: true },
+        );
+      }
       throw toVaultError(error);
+    } finally {
+      if (isLatest()) balancePending.current = false;
     }
   }, [backend]);
 
   // Load the balance when the signed-in user changes, then keep it fresh (incoming transfers, etc.).
   useEffect(() => {
     if (!backend) {
-      setUsdcBalance(0n);
-      setFaucetAvailableAt(null);
+      setSnapshot(null);
       return;
     }
     const tick = () => {
-      refreshBalance().catch(() => undefined); // background refresh: stay quiet on transient errors
+      // Avoid overlapping background polls. A manual/post-write refresh can supersede one.
+      if (!balancePending.current) void refreshBalance().catch(() => undefined);
     };
     tick();
     const timer = setInterval(tick, BALANCE_POLL_MS);
@@ -135,6 +173,8 @@ export function useVaultController(backend: VaultBackend | null): VaultControlle
   return useMemo<VaultController>(
     () => ({
       usdcBalance,
+      balanceStatus,
+      balanceRefreshing,
       faucetAvailableAt,
       busy,
       activityVersion,
@@ -159,6 +199,6 @@ export function useVaultController(backend: VaultBackend | null): VaultControlle
       revokeRecurringMandate: (id) => run("revokeMandate", (b) => b.revokeMandate(id)),
       fetchMandates: () => read<MandateView[]>([], (b) => b.fetchMandates()),
     }),
-    [usdcBalance, faucetAvailableAt, busy, activityVersion, refreshBalance, run, read],
+    [usdcBalance, balanceStatus, balanceRefreshing, faucetAvailableAt, busy, activityVersion, refreshBalance, run, read],
   );
 }

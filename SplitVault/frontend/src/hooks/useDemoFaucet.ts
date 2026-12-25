@@ -13,8 +13,9 @@ export const FAUCET_AMOUNT = 100n * USDC_UNIT;
  * same spinner, toast, receipt and cooldown. `locked` is true while any write is running anywhere.
  */
 export function useDemoFaucet() {
-  const { faucetAvailableAt, claimDemoFaucet } = useSplitVault();
-  const { run, pendingKey, locked } = useTxRunner();
+  const { faucetAvailableAt, balanceStatus, claimDemoFaucet } = useSplitVault();
+  const { run, pendingKey, locked: txLocked } = useTxRunner();
+  const locked = txLocked || balanceStatus !== "ready";
   const now = useNow();
 
   const cooldown = faucetAvailableAt && now ? Math.max(0, faucetAvailableAt - now) : 0;
@@ -47,7 +48,7 @@ export function useDemoFaucet() {
     claim,
     /** True while this button's own claim is running (show the spinner). */
     loading: pendingKey === "faucet",
-    /** True while any write is in flight (disable the button). */
+    /** Disable while a write is in flight or the faucet/balance snapshot is unavailable. */
     locked,
     /** True during the faucet's cooldown. */
     cooling: cooldown > 0,

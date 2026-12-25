@@ -50,20 +50,34 @@ function NetworkPill({ demo }: { demo: boolean }) {
 /* ------------------------------ Balance + faucet ------------------------------ */
 
 function MoneyControls() {
-  const { usdcBalance } = useSplitVault();
+  const { usdcBalance, balanceStatus, balanceRefreshing, refreshBalance, userAddress } = useSplitVault();
   const { claim: getFunds, loading, locked, cooling, cooldown } = useDemoFaucet();
 
   return (
     <div className="order-3 flex w-full flex-wrap items-center gap-2 sm:justify-end xl:order-2 xl:w-auto">
       <div
         className="inline-flex min-h-10 max-w-full min-w-0 items-center gap-2 rounded-full bg-sunken px-3 text-sm font-semibold tabular-nums sm:min-h-11 sm:px-4 sm:text-[15px]"
-        aria-label={`Balance ${formatUSDC(usdcBalance)} USDC`}
+        role="status"
       >
         <Coins aria-hidden className="size-4 shrink-0 text-patina" />
         <span className="min-w-0 break-all">
-          {formatUSDC(usdcBalance)} <span className="font-medium text-ink-mute">USDC</span>
+          {balanceStatus === "ready"
+            ? `${formatUSDC(usdcBalance)} USDC`
+            : balanceStatus === "stale"
+              ? `Last known: ${formatUSDC(usdcBalance)} USDC`
+              : balanceStatus === "loading" ? "Loading balance…" : "Balance unavailable"}
         </span>
       </div>
+      <Button
+        variant="outline"
+        loading={balanceRefreshing}
+        disabled={!userAddress}
+        onClick={() => void refreshBalance().catch(() => undefined)}
+        aria-label="Refresh wallet balance"
+        className="h-10 px-3 text-sm sm:h-11"
+      >
+        Refresh
+      </Button>
       <Button
         variant={cooling ? "outline" : "primary"}
         loading={loading}
