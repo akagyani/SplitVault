@@ -14,6 +14,15 @@ remappings = [
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
 ]
 
+# Bound CI runtime while exercising both random inputs and stateful action sequences.
+[profile.default.fuzz]
+runs = 512
+
+[profile.default.invariant]
+runs = 128
+depth = 64
+fail_on_revert = true
+
 # Base Sepolia (chain id 84532). Values come from contracts/.env (see .env.example).
 [rpc_endpoints]
 base_sepolia = "${BASE_SEPOLIA_RPC_URL}"

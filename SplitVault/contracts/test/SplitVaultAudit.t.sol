@@ -457,7 +457,8 @@ contract SplitVaultHandler is Test {
 
     uint256 public ghostRecTotalCharged;
     mapping(uint256 => bool) public ghostMandateRevoked;
-    mapping(uint256 => uint256) public ghostChargedAfterRevoke;
+    mapping(uint256 => uint256) public ghostMandateTotalCharged;
+    mapping(uint256 => uint256) public ghostMandateLastChargedAt;
 
     constructor(DemoUSDC _usdc, GroupPoolEscrow _pool, ReversibleTransfer _rev, RecurringAllowance _rec) {
         usdc = _usdc;
@@ -491,27 +492,31 @@ contract SplitVaultHandler is Test {
         uint256 count = pool.poolCount();
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
+        GroupPoolEscrow.Pool memory beforePool = pool.getPool(id);
+        if (beforePool.settled || beforePool.cancelled || block.timestamp > beforePool.deadline) return;
+
         address actor = actors[actorIdx % 3];
         amount = bound(amount, 1e6, 300e6);
         if (usdc.balanceOf(actor) < amount) usdc.mintTo(actor, amount);
 
-        GroupPoolEscrow.Pool memory beforePool = pool.getPool(id);
         vm.prank(actor);
-        try pool.contribute(id, amount) {
-            ghostPoolDeposited += amount;
-            GroupPoolEscrow.Pool memory afterPool = pool.getPool(id);
-            if (!beforePool.settled && afterPool.settled) {
-                ghostPoolPaidOutToVendor += afterPool.totalDeposited;
-            }
-        } catch {}
+        pool.contribute(id, amount);
+        ghostPoolDeposited += amount;
+
+        if (pool.getPool(id).settled) {
+            ghostPoolPaidOutToVendor += beforePool.totalDeposited + amount;
+        }
     }
 
-    function cancelPool(uint256 actorIdx, uint256 idSeed) external {
+    function cancelPool(uint256 idSeed) external {
         uint256 count = pool.poolCount();
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
-        vm.prank(actors[actorIdx % 3]);
-        try pool.cancelPool(id) {} catch {}
+        GroupPoolEscrow.Pool memory p = pool.getPool(id);
+        if (p.settled || p.cancelled) return;
+        vm.prank(p.creator);
+        pool.cancelPool(id);
+        assertTrue(pool.getPool(id).cancelled, "cancellation must persist");
     }
 
     function claimPoolRefund(uint256 actorIdx, uint256 idSeed) external {
@@ -520,35 +525,40 @@ contract SplitVaultHandler is Test {
         uint256 id = (idSeed % count) + 1;
         address actor = actors[actorIdx % 3];
         uint256 contrib = pool.getUserContribution(id, actor);
+        if (!pool.isRefundable(id) || contrib == 0) return;
+        uint256 beforeBalance = usdc.balanceOf(actor);
         vm.prank(actor);
-        try pool.claimRefund(id) {
-            ghostPoolRefunded += contrib;
-        } catch {}
+        pool.claimRefund(id);
+        ghostPoolRefunded += contrib;
+        assertEq(usdc.balanceOf(actor), beforeBalance + contrib, "refund must reach contributor");
+        assertEq(pool.getUserContribution(id, actor), 0, "refund must consume claim");
     }
 
     function initiateTransfer(uint256 fromIdx, uint256 toIdx, uint256 amount, uint256 window) external {
         address from = actors[fromIdx % 3];
-        address to = actors[(toIdx + 1) % 3];
-        if (from == to) to = actors[(fromIdx + 1) % 3];
+        address to = actors[toIdx % 3];
+        if (from == to) to = actors[((fromIdx % 3) + 1) % 3];
         amount = bound(amount, 1e6, 200e6);
         window = bound(window, 60, 1 days);
         if (usdc.balanceOf(from) < amount) usdc.mintTo(from, amount);
 
         vm.prank(from);
-        try rev.initiateTransfer(to, amount, window, "inv") {
-            ghostRevLocked += amount;
-        } catch {}
+        rev.initiateTransfer(to, amount, window, "inv");
+        ghostRevLocked += amount;
     }
 
-    function cancelTransfer(uint256 actorIdx, uint256 idSeed) external {
+    function cancelTransfer(uint256 idSeed) external {
         uint256 count = rev.transferCount();
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
         ReversibleTransfer.Transfer memory t = rev.getTransfer(id);
-        vm.prank(actors[actorIdx % 3]);
-        try rev.cancelTransfer(id) {
-            ghostRevRefunded += t.amount;
-        } catch {}
+        if (t.status != rev.STATUS_PENDING() || block.timestamp >= t.unlockTime) return;
+        uint256 beforeBalance = usdc.balanceOf(t.sender);
+        vm.prank(t.sender);
+        rev.cancelTransfer(id);
+        ghostRevRefunded += t.amount;
+        assertEq(usdc.balanceOf(t.sender), beforeBalance + t.amount, "cancel must refund sender");
+        assertEq(rev.getTransfer(id).status, rev.STATUS_CANCELLED(), "cancelled status mismatch");
     }
 
     function finalizeTransfer(uint256 actorIdx, uint256 idSeed) external {
@@ -556,57 +566,84 @@ contract SplitVaultHandler is Test {
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
         ReversibleTransfer.Transfer memory t = rev.getTransfer(id);
+        if (t.status != rev.STATUS_PENDING() || block.timestamp < t.unlockTime) return;
+        uint256 beforeBalance = usdc.balanceOf(t.recipient);
         vm.prank(actors[actorIdx % 3]);
-        try rev.finalizeTransfer(id) {
-            ghostRevFinalized += t.amount;
-        } catch {}
+        rev.finalizeTransfer(id);
+        ghostRevFinalized += t.amount;
+        assertEq(usdc.balanceOf(t.recipient), beforeBalance + t.amount, "finalize must pay recipient");
+        assertEq(rev.getTransfer(id).status, rev.STATUS_FINALIZED(), "finalized status mismatch");
     }
 
-    function confirmTransfer(uint256 actorIdx, uint256 idSeed) external {
+    function confirmTransfer(uint256 idSeed) external {
         uint256 count = rev.transferCount();
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
         ReversibleTransfer.Transfer memory t = rev.getTransfer(id);
-        vm.prank(actors[actorIdx % 3]);
-        try rev.confirmImmediate(id) {
-            ghostRevFinalized += t.amount;
-        } catch {}
+        if (t.status != rev.STATUS_PENDING()) return;
+        uint256 beforeBalance = usdc.balanceOf(t.recipient);
+        vm.prank(t.sender);
+        rev.confirmImmediate(id);
+        ghostRevFinalized += t.amount;
+        assertEq(usdc.balanceOf(t.recipient), beforeBalance + t.amount, "confirm must pay recipient");
+        assertEq(rev.getTransfer(id).status, rev.STATUS_FINALIZED(), "confirmed status mismatch");
     }
 
     function createMandate(uint256 payerIdx, uint256 cap, uint256 period) external {
         address payer = actors[payerIdx % 3];
-        address payee = actors[(payerIdx + 1) % 3];
+        address payee = actors[((payerIdx % 3) + 1) % 3];
         cap = bound(cap, 1e6, 100e6);
         period = bound(period, 1, 7 days);
         vm.prank(payer);
         rec.createMandate(payee, "InvSub", cap, period);
     }
 
-    function chargeMandate(uint256 actorIdx, uint256 idSeed, uint256 amount) external {
+    function chargeMandate(uint256 idSeed, uint256 amount) external {
         uint256 count = rec.mandateCount();
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
         RecurringAllowance.Mandate memory m = rec.getMandate(id);
         amount = bound(amount, 1, m.maxAmountPerPeriod);
-        if (usdc.balanceOf(m.payer) < amount) usdc.mintTo(m.payer, amount);
 
-        vm.prank(actors[actorIdx % 3]);
-        try rec.executeCharge(id, amount) {
-            ghostRecTotalCharged += amount;
-            if (ghostMandateRevoked[id]) {
-                ghostChargedAfterRevoke[id] += amount;
-            }
-        } catch {}
+        // A model tracks revocation and the last successful charge independently of contract storage.
+        if (ghostMandateRevoked[id]) {
+            vm.expectRevert(abi.encodeWithSelector(RecurringAllowance.MandateNotActive.selector, id));
+            vm.prank(m.payee);
+            rec.executeCharge(id, amount);
+            return;
+        }
+        uint256 last = ghostMandateLastChargedAt[id];
+        if (last != 0 && block.timestamp < last + m.periodSeconds) {
+            vm.expectRevert(
+                abi.encodeWithSelector(RecurringAllowance.PeriodNotElapsed.selector, id, last + m.periodSeconds)
+            );
+            vm.prank(m.payee);
+            rec.executeCharge(id, amount);
+            return;
+        }
+
+        if (usdc.balanceOf(m.payer) < amount) usdc.mintTo(m.payer, amount);
+        uint256 beforePayer = usdc.balanceOf(m.payer);
+        uint256 beforePayee = usdc.balanceOf(m.payee);
+        vm.prank(m.payee);
+        rec.executeCharge(id, amount);
+        ghostRecTotalCharged += amount;
+        ghostMandateTotalCharged[id] += amount;
+        ghostMandateLastChargedAt[id] = block.timestamp;
+        assertEq(usdc.balanceOf(m.payer), beforePayer - amount, "charge must debit payer");
+        assertEq(usdc.balanceOf(m.payee), beforePayee + amount, "charge must pay payee");
     }
 
-    function revokeMandate(uint256 actorIdx, uint256 idSeed) external {
+    function revokeMandate(uint256 idSeed) external {
         uint256 count = rec.mandateCount();
         if (count == 0) return;
         uint256 id = (idSeed % count) + 1;
-        vm.prank(actors[actorIdx % 3]);
-        try rec.revokeMandate(id) {
-            ghostMandateRevoked[id] = true;
-        } catch {}
+        if (ghostMandateRevoked[id]) return;
+        RecurringAllowance.Mandate memory m = rec.getMandate(id);
+        vm.prank(m.payer);
+        rec.revokeMandate(id);
+        ghostMandateRevoked[id] = true;
+        assertFalse(rec.getMandate(id).active, "revocation must persist");
     }
 
     function warpTime(uint256 dt) external {
@@ -630,7 +667,22 @@ contract SplitVaultInvariantTest is StdInvariant, Test {
         rec = new RecurringAllowance(IERC20(address(usdc)));
         handler = new SplitVaultHandler(usdc, pool, rev, rec);
 
+        // Only exercise state-changing handler actions, not ghost-state getters.
+        bytes4[] memory selectors = new bytes4[](12);
+        selectors[0] = handler.createPool.selector;
+        selectors[1] = handler.contributePool.selector;
+        selectors[2] = handler.cancelPool.selector;
+        selectors[3] = handler.claimPoolRefund.selector;
+        selectors[4] = handler.initiateTransfer.selector;
+        selectors[5] = handler.cancelTransfer.selector;
+        selectors[6] = handler.finalizeTransfer.selector;
+        selectors[7] = handler.confirmTransfer.selector;
+        selectors[8] = handler.createMandate.selector;
+        selectors[9] = handler.chargeMandate.selector;
+        selectors[10] = handler.revokeMandate.selector;
+        selectors[11] = handler.warpTime.selector;
         targetContract(address(handler));
+        targetSelector(FuzzSelector({addr: address(handler), selectors: selectors}));
     }
 
     function invariant_groupPoolConservation() public view {
@@ -638,12 +690,57 @@ contract SplitVaultInvariantTest is StdInvariant, Test {
         assertLe(paidOut, handler.ghostPoolDeposited(), "payout exceeds deposits");
         assertEq(usdc.balanceOf(address(pool)), handler.ghostPoolDeposited() - paidOut, "pool escrow balance mismatch");
         assertEq(usdc.balanceOf(handler.vendor()), handler.ghostPoolPaidOutToVendor(), "vendor payout mismatch");
+
+        uint256 held;
+        uint256 paid;
+        uint256 refunded;
+        uint256 deposited;
+        for (uint256 id = 1; id <= pool.poolCount(); id++) {
+            GroupPoolEscrow.Pool memory p = pool.getPool(id);
+            uint256 refund = pool.totalRefunded(id);
+            uint256 outstanding;
+            for (uint256 i = 0; i < 3; i++) {
+                outstanding += pool.getUserContribution(id, handler.actors(i));
+            }
+            assertLe(refund, p.totalDeposited, "individual pool refunds exceed deposits");
+            assertEq(outstanding, p.totalDeposited - refund, "individual contribution accounting mismatch");
+            assertFalse(p.settled && p.cancelled, "pool cannot be settled and cancelled");
+            assertLe(p.participantCount, 3, "unexpected participants");
+            if (p.settled) {
+                assertGe(p.totalDeposited, p.targetAmount, "settled below target");
+                assertEq(refund, 0, "settled pool refunded");
+                paid += p.totalDeposited;
+            } else {
+                assertLt(p.totalDeposited, p.targetAmount, "funded pool did not settle");
+                held += p.totalDeposited - refund;
+            }
+            deposited += p.totalDeposited;
+            refunded += refund;
+        }
+        assertEq(held, usdc.balanceOf(address(pool)), "per-pool escrow mismatch");
+        assertEq(paid, handler.ghostPoolPaidOutToVendor(), "per-pool settlement mismatch");
+        assertEq(refunded, handler.ghostPoolRefunded(), "per-pool refund mismatch");
+        assertEq(deposited, handler.ghostPoolDeposited(), "per-pool deposit mismatch");
     }
 
     function invariant_reversibleTransferConservation() public view {
         uint256 settled = handler.ghostRevRefunded() + handler.ghostRevFinalized();
         assertLe(settled, handler.ghostRevLocked(), "settled exceeds locked");
         assertEq(usdc.balanceOf(address(rev)), handler.ghostRevLocked() - settled, "reversible escrow balance mismatch");
+
+        uint256 pending;
+        uint256 finalized;
+        uint256 cancelled;
+        for (uint256 id = 1; id <= rev.transferCount(); id++) {
+            ReversibleTransfer.Transfer memory t = rev.getTransfer(id);
+            assertLe(t.status, rev.STATUS_CANCELLED(), "invalid transfer status");
+            if (t.status == rev.STATUS_PENDING()) pending += t.amount;
+            else if (t.status == rev.STATUS_FINALIZED()) finalized += t.amount;
+            else cancelled += t.amount;
+        }
+        assertEq(pending, usdc.balanceOf(address(rev)), "pending transfer accounting mismatch");
+        assertEq(finalized, handler.ghostRevFinalized(), "finalized transfer accounting mismatch");
+        assertEq(cancelled, handler.ghostRevRefunded(), "cancelled transfer accounting mismatch");
     }
 
     function invariant_recurringAllowanceHoldsNoFundsAndNeverChargesAfterRevoke() public view {
@@ -653,7 +750,9 @@ contract SplitVaultInvariantTest is StdInvariant, Test {
         for (uint256 id = 1; id <= count; id++) {
             RecurringAllowance.Mandate memory m = rec.getMandate(id);
             sumCharged += m.totalCharged;
-            assertEq(handler.ghostChargedAfterRevoke(id), 0, "charged after revoke");
+            assertEq(m.totalCharged, handler.ghostMandateTotalCharged(id), "per-mandate charge mismatch");
+            assertEq(m.lastChargedAt, handler.ghostMandateLastChargedAt(id), "per-mandate timestamp mismatch");
+            assertEq(m.active, !handler.ghostMandateRevoked(id), "mandate active state mismatch");
         }
         assertEq(sumCharged, handler.ghostRecTotalCharged(), "totalCharged accounting mismatch");
     }
