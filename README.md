@@ -56,6 +56,14 @@ python -m pip install -e '.[dev]'
 python -m pytest -v
 ```
 
+### Local PostgreSQL with Docker
+
+Use the [backend Docker Compose guide](backend/README.md#option-3--docker-compose-local-postgresql)
+to run PostgreSQL, migrations, the API and an optional Base Sepolia indexer.
+The API exposes separate liveness and database-readiness probes. The Docker
+smoke job in Backend CI checks the API and migrated shared database without
+wallet keys or external RPC requests.
+
 ### Browser end-to-end tests
 
 From `SplitVault/frontend`, after `npm ci`:
@@ -107,7 +115,7 @@ For live Base Sepolia merchant simulation, configure the frontend's FastAPI adap
 
 ## Tests and reliability
 
-Pull requests targeting `main` run three independent component checks: backend tests and pip-audit, Foundry build/test/format, and frontend lint/typecheck/production build and Chromium browser tests. The Dependency Review workflow checks newly introduced high/critical dependency vulnerabilities. Dependency Review requires GitHub's dependency graph to be enabled.
+Pull requests targeting `main` run three independent component checks: backend tests, pip-audit and Docker/PostgreSQL smoke tests, Foundry build/test/format, and frontend lint/typecheck/production build and Chromium browser tests. The Dependency Review workflow checks newly introduced high/critical dependency vulnerabilities. Dependency Review requires GitHub's dependency graph to be enabled.
 
 Frontend npm audit is initially report-only: review its logs and warnings separately, and address confirmed advisories before release. Dependabot is configured for weekly npm, Python, and GitHub Actions updates. Backend and frontend audits also run weekly. No wallet keys or live RPC configuration are required by these workflows. Check the latest GitHub Actions runs for actual results.
 

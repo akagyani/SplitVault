@@ -1,0 +1,20 @@
+# Only material needed by the image build is sent to Docker.
+*
+!pyproject.toml
+!README.md
+!alembic.ini
+!app/
+!app/**
+!migrations/
+!migrations/**
+
+# Exclude generated files and secrets even under the source directories.
+**/__pycache__/
+**/*.py[cod]
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.db
+**/*.sqlite*
+**/*.log

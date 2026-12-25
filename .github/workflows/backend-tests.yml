@@ -52,3 +52,77 @@ jobs:
       - name: Run pip-audit on Python environment
         run: |
           python -m pip_audit
+
+  backend-container-smoke:
+    name: Docker Compose / PostgreSQL smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Configure isolated Compose stack
+        run: |
+          umask 077
+          cp docker.env.example .env.docker
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env.docker
+          sed -i "s/^INTERNAL_SERVICE_KEY=.*/INTERNAL_SERVICE_KEY=ci-only-placeholder/" .env.docker
+          docker compose --env-file .env.docker config --quiet
+
+      - name: Build images and start PostgreSQL, migrations and API
+        run: |
+          docker compose --env-file .env.docker build api indexer
+          docker compose --env-file .env.docker up --detach api
+
+      - name: Check liveness, readiness and non-root API user
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 --max-time 5 http://127.0.0.1:8000/api/v1/livez
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 --max-time 5 http://127.0.0.1:8000/api/v1/readyz
+          docker compose --env-file .env.docker exec -T api python -c 'import os; assert os.getuid() != 0'
+
+      - name: Check worker image, shared migrated database and secret isolation
+        run: |
+          docker compose --env-file .env.docker run --rm --no-deps -T indexer python - <<'PY'
+          import asyncio
+          import os
+          from sqlalchemy import text
+          from app.db.session import get_session_factory, dispose_engine
+          from app.workers.indexer import index_once
+
+          assert os.getuid() != 0
+          assert not os.environ.get("INTERNAL_SERVICE_KEY")
+          assert not os.environ.get("DEMO_MERCHANT_PRIVATE_KEY")
+
+          async def check():
+              try:
+                  async with get_session_factory()() as session:
+                      revision = await session.scalar(text("SELECT version_num FROM alembic_version"))
+                      assert revision
+                      await session.execute(text("SELECT 1 FROM indexer_cursors LIMIT 1"))
+              finally:
+                  await dispose_engine()
+
+          asyncio.run(check())
+          PY
+
+      - name: Confirm API stays live while database is stopped
+        run: |
+          docker compose --env-file .env.docker stop db
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8000/api/v1/livez
+          status=$(curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/readyz)
+          test "$status" = 503
+
+      - name: Dump status and logs on failure
+        if: failure()
+        run: |
+          docker compose --env-file .env.docker ps --all
+          docker compose --env-file .env.docker logs --no-color --tail=100
+
+      - name: Remove CI containers and ephemeral database
+        if: always()
+        run: docker compose --env-file .env.docker down --volumes --remove-orphans

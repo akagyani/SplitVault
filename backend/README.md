@@ -18,7 +18,7 @@ copy .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-### Option 2 (Optional) — Linux / WSL2 / Docker (Full PostgreSQL + On-Chain Signer + Indexer)
+### Option 2 (Optional) — Linux / WSL2 (PostgreSQL + On-Chain Signer + Indexer)
 
 ```bash
 # Optional Linux / WSL2 local execution:
@@ -31,11 +31,54 @@ copy .env.example .env
 # uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 # python -m app.workers.indexer
 
-# Optional Docker Compose (PostgreSQL + migrations + API + indexer):
-# cd backend && cp .env.example .env && docker compose up --build
+# For Docker Compose, follow the separate instructions below.
 ```
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md), [API_REFERENCE.md](./API_REFERENCE.md), [SECURITY.md](./SECURITY.md), and [OPERATIONS.md](./OPERATIONS.md).
+### Option 3 — Docker Compose (local PostgreSQL)
+
+Requires Docker with the Compose v2 plugin (Docker Desktop on Windows). From
+`backend/`, create the Docker-specific environment file:
+
+```powershell
+Copy-Item docker.env.example .env.docker
+python -c "import secrets; print(secrets.token_hex(24))"
+notepad .env.docker
+```
+
+Set `POSTGRES_PASSWORD` to the generated URL-safe hex string (keep it private).
+Retain the default user/database names, or use URL-safe names. On Linux use
+`cp` and your preferred editor. Do not copy the SQLite `.env.example` for
+Compose. Compose constructs both database URLs using the bundled `db` service;
+it does not import the host's SQLite or Supabase URLs.
+
+```bash
+docker compose --env-file .env.docker config --quiet
+docker compose --env-file .env.docker up --build -d api
+docker compose --env-file .env.docker ps --all
+```
+
+Open `http://127.0.0.1:8000/api/v1/livez` and
+`http://127.0.0.1:8000/api/v1/readyz`. Use `/docs` for the API reference.
+PostgreSQL and the migration service start automatically before the API.
+The API listens on loopback only; PostgreSQL has no published port.
+No wallet credentials or RPC access are needed for these probes.
+
+To start the event indexer as well, first configure deployed testnet contract
+addresses, RPC URL and deployment start block in `.env.docker`:
+
+```bash
+docker compose --env-file .env.docker up --build -d indexer
+docker compose --env-file .env.docker logs --tail=50 indexer
+```
+
+Run only one indexer; Compose disables the embedded indexer in the API.
+Neither the migration nor indexer container receives merchant signing or Privy
+credentials. Stop the stack with `docker compose --env-file .env.docker down`
+(the database volume is retained). Never add `--volumes` to stop a stack with
+data you need. If reusing an existing PostgreSQL volume, use its existing
+credentials; editing the env file will not reset an initialized password.
+
+See [DEPLOYMENT.md](../DEPLOYMENT.md), [API_REFERENCE.md](./API_REFERENCE.md), [SECURITY.md](./SECURITY.md), and [OPERATIONS.md](./OPERATIONS.md).
 
 ## Merchant reservation safety
 
