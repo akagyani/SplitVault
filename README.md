@@ -56,6 +56,22 @@ python -m pip install -e '.[dev]'
 python -m pytest -v
 ```
 
+### Browser end-to-end tests
+
+From `SplitVault/frontend`, after `npm ci`:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+The suite builds and starts a separate local demo server on port 3100 with live
+wallet/contract configuration disabled. It checks wallet funding and receipts,
+pool settlement/refunds, reversible payments, subscription charges/revocation,
+and mobile keyboard navigation. It needs no secrets or testnet access. On Linux,
+use `npx playwright install --with-deps chromium` if browser libraries are missing.
+Do not run the tests concurrently with a development server using the same build directory.
+
 See the detailed [frontend/contract deployment guide](SplitVault/README.md) and [backend guide](backend/README.md) for complete environment setup and testnet deployment steps.
 
 ## Architecture
@@ -91,7 +107,7 @@ For live Base Sepolia merchant simulation, configure the frontend's FastAPI adap
 
 ## Tests and reliability
 
-Pull requests targeting `main` run three independent component checks: backend tests and pip-audit, Foundry build/test/format, and frontend lint/typecheck/production build. The Dependency Review workflow checks newly introduced high/critical dependency vulnerabilities. Dependency Review requires GitHub's dependency graph to be enabled.
+Pull requests targeting `main` run three independent component checks: backend tests and pip-audit, Foundry build/test/format, and frontend lint/typecheck/production build and Chromium browser tests. The Dependency Review workflow checks newly introduced high/critical dependency vulnerabilities. Dependency Review requires GitHub's dependency graph to be enabled.
 
 Frontend npm audit is initially report-only: review its logs and warnings separately, and address confirmed advisories before release. Dependabot is configured for weekly npm, Python, and GitHub Actions updates. Backend and frontend audits also run weekly. No wallet keys or live RPC configuration are required by these workflows. Check the latest GitHub Actions runs for actual results.
 

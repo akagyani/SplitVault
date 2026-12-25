@@ -53,8 +53,22 @@ jobs:
       - name: Check TypeScript
         run: npx --no-install tsc --noEmit
 
-      - name: Build production frontend
-        run: npm run build
+      - name: Install Playwright Chromium
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Build production frontend and run demo browser tests
+        run: npm run test:e2e
+
+      - name: Upload browser failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-e2e-failures
+          path: |
+            SplitVault/frontend/playwright-report/
+            SplitVault/frontend/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
       # Initial baseline: report findings without representing a successful build as a clean audit.
       # Dependency Review separately blocks newly introduced high/critical findings on PRs.
