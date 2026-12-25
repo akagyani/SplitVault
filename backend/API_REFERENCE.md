@@ -2,6 +2,12 @@
 
 Base URL: `/api/v1` · Errors: `{ "error": string, "code": string }` · `uint256` values: base-10 strings.
 
+Application HTTP responses include a server-generated `X-Request-ID` header for
+support and log correlation. Unhandled errors before response start return a
+generic JSON 500 with code `internal-error`. Allowed browser origins can read
+the header; CORS preflight and external proxy-generated responses are excluded.
+See [operations](OPERATIONS.md#request-correlation-and-structured-logs).
+
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/livez` | Public | Process liveness; no DB or RPC |

@@ -65,7 +65,7 @@ class PrivyAuthService:
             self._jwks_cache = (now, data)
             return data
         except httpx.HTTPError as exc:
-            logger.warning("privy_jwks_fetch_failed", error=str(exc))
+            logger.warning("privy_jwks_fetch_failed", error_type=type(exc).__name__)
             raise ServiceUnavailableError("Unable to reach authentication keys.", code="auth-upstream-error") from exc
         finally:
             if should_close:
@@ -136,7 +136,7 @@ class PrivyAuthService:
             resp.raise_for_status()
             payload = resp.json()
         except httpx.HTTPError as exc:
-            logger.warning("privy_user_lookup_failed", privy_did=privy_did, error=str(exc))
+            logger.warning("privy_user_lookup_failed", error_type=type(exc).__name__)
             raise ServiceUnavailableError("Unable to verify wallet ownership.", code="privy-upstream-error") from exc
         finally:
             if should_close:

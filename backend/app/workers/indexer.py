@@ -1,6 +1,7 @@
 """Base Sepolia event indexer worker for DemoUSDC, GroupPoolEscrow, ReversibleTransfer, and RecurringAllowance."""
 
 import asyncio
+from time import perf_counter
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, get_logger
@@ -138,16 +139,24 @@ async def run_worker(*, manage_engine: bool = True) -> None:
     consecutive_failures = 0
     try:
         while True:
+            started_at = perf_counter()
             try:
                 counts = await index_once(settings, contracts)
                 consecutive_failures = 0
-                logger.info("indexer_tick", counts=counts)
+                logger.info(
+                    "indexer_tick", counts=counts,
+                    duration_ms=round((perf_counter() - started_at) * 1000, 3),
+                )
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 consecutive_failures += 1
                 backoff = min(60.0, settings.indexer_poll_seconds * (2 ** min(consecutive_failures, 4)))
-                logger.error("indexer_tick_failed", error=str(exc), retry_in_seconds=backoff)
+                logger.error(
+                    "indexer_tick_failed", error_type=type(exc).__name__,
+                    duration_ms=round((perf_counter() - started_at) * 1000, 3),
+                    consecutive_failures=consecutive_failures, retry_in_seconds=backoff,
+                )
                 await asyncio.sleep(backoff)
                 continue
             await asyncio.sleep(settings.indexer_poll_seconds)

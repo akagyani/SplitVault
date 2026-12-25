@@ -63,6 +63,9 @@ to run PostgreSQL, migrations, the API and an optional Base Sepolia indexer.
 The API exposes separate liveness and database-readiness probes. The Docker
 smoke job in Backend CI checks the API and migrated shared database without
 wallet keys or external RPC requests.
+The API also provides structured request logs with response IDs and timings;
+see the [operations guide](backend/OPERATIONS.md#request-correlation-and-structured-logs)
+for diagnostics and log privacy limitations.
 
 ### Browser end-to-end tests
 

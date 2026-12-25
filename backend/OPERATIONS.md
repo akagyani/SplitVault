@@ -30,6 +30,64 @@ instructions below. Keep logs private; they may include identifiers and RPC
 errors. Never share complete rendered Compose configuration or environment
 dumps as they can contain credentials.
 
+## Request correlation and structured logs
+
+The API emits one JSON `http_request_completed` record per HTTP request
+handled by the application. Each such request receives a new server-generated
+UUID in the `X-Request-ID` response header. An incoming client-supplied ID is
+not trusted or echoed. Logs from services invoked by the request inherit the
+same ID through task-local context; concurrent requests remain separate.
+
+Fields include `request_id`, `method`, `route`, `route_name`, `status_code`,
+`duration_ms`, `outcome`, `level`, and UTC `timestamp`. The route is the
+framework's matched template (which may omit an included router prefix),
+not the raw client path; unmatched routes use a fixed marker. The
+`route_name` also identifies the matched handler. Example (illustrative):
+
+```json
+{"event":"http_request_completed","module":"app.core.request_logging","request_id":"e420a793-2a4c-4944-8a8f-28d36f2b3897","method":"GET","route":"/livez","route_name":"liveness","status_code":200,"duration_ms":0.48,"outcome":"completed","level":"info","timestamp":"2026-12-25T12:00:00Z"}
+```
+
+Inspect a request and the matching logs from `backend/`:
+
+```powershell
+$response = Invoke-WebRequest -Uri http://127.0.0.1:8000/api/v1/livez -UseBasicParsing
+$requestId = $response.Headers["X-Request-ID"]
+docker compose --env-file .env.docker logs --no-color api | Select-String -SimpleMatch $requestId
+```
+
+Use `LOG_LEVEL=INFO` for normal operations (in `.env.docker` or the host
+environment). 4xx responses produce warning-level completion logs; 5xx and
+unexpected application failures produce error-level logs. Duration includes
+application response processing. A cancelled or partially sent request is
+not treated as a clean success. Unexpected errors before the response starts
+return a generic 500 JSON response with a request ID and no raw exception
+details. An already-started response cannot safely be replaced.
+
+Allowed browser origins can read the response ID via CORS. CORS preflight
+requests are handled outside this logging middleware; a reverse proxy may
+also generate responses that never enter the app. The ID is scoped to this
+backend request, not propagated across every service or through the frontend
+adapter.
+
+The worker logs successful tick duration, per-contract event counts, and
+failure duration/type, consecutive failures and retry delay. Request logs
+do not read headers, request/response bodies, raw paths, query strings, or
+client addresses. The application avoids logging raw Privy/RPC exception
+messages and payment amounts; known job/mandate identifiers remain useful
+for operational reconciliation. The Structlog processor additionally redacts
+recognized credential fields and patterns. This is not a guarantee that
+arbitrary third-party logs, proxy access logs, or streaming-error tracebacks
+are secret-free. Logs can still contain operational identifiers. Restrict
+access/retention and never publish full logs or environment files.
+
+The application config replaces Uvicorn's raw access log and suppresses
+routine HTTP/RPC/SQL client debug output. External log collection, metrics
+aggregation, alerting, retention policy and distributed tracing are not yet
+configured. For a deployed testnet instance, begin with alerts on sustained
+5xx responses, slow requests, readiness failure, repeated indexer failures
+and growing cursor lag; investigate before retrying any uncertain payment.
+
 ## Indexer Worker (`app/workers/indexer.py`)
 - Monitors `DemoUSDC`, `GroupPoolEscrow`, `ReversibleTransfer`, and `RecurringAllowance`.
 - Uses `INDEXER_CONFIRMATIONS=2` behind chain head and verifies `cursor.last_block_hash` every tick.
