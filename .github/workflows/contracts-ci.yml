@@ -39,7 +39,7 @@ jobs:
 
       - name: Cache pinned Foundry dependencies
         id: foundry-dependencies
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: SplitVault/contracts/lib
           key: ${{ runner.os }}-foundry-deps-${{ hashFiles('SplitVault/contracts/foundry.toml') }}-forge-std-f3dae6e6ee381f25eb6a246f7da9b85c91a68219-openzeppelin-cab19933c33c2ad1d4c7a84864a3601dddfd16f3
