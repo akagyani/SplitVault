@@ -11,6 +11,10 @@ Read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md
 - Discuss larger changes before implementing them.
 - Report security vulnerabilities privately, following SECURITY.md. Never post credentials, wallet keys or exploitable details in a public issue.
 
+### First contribution
+
+Review the [starter issue backlog](docs/COMMUNITY_GROWTH.md#starter-issue-backlog) for scoped documentation and testing tasks. These are ideas, not assigned GitHub issues. Start with a reproducible problem in the [local demo walkthrough](docs/DEMO_WALKTHROUGH.md), ask the maintainers whether it is in scope, and agree on licensing/permission before submitting code. You do not need real funds or a live wallet for documentation or simulation tests.
+
 ## Local setup
 
 Clone your fork or the repository and create a topic branch from the latest main.

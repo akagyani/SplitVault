@@ -5,6 +5,7 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 ## Unreleased
 
 ### Added
+- Local simulation walkthrough, contributor starter-task backlog, maintainer growth plan and branded social preview (not an actual UI screenshot).
 - Isolated Docker/PostgreSQL smoke tests, structured request logs and API admission controls.
 - Merchant reservation/reconciliation safeguards and atomic indexer batches with scoped testnet recovery.
 - Isolated API read benchmark, query-count regression tests and manual benchmark workflow.
@@ -16,6 +17,7 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 - Security disclosure policy, contribution guide, code of conduct and project templates.
 
 ### Changed
+- README foregrounds testnet-only positioning, no-credential demo paths and contributor navigation.
 - Sensitive API mutations refresh verified wallets; read caching and unknown-key refresh are bounded.
 - Transaction-hash checks refuse unconfigured contract sets; demo merchant signing and broadcast are explicitly limited to Base Sepolia (84532).
 - Added the testnet readiness review with unclosed release gates and verified CI evidence.

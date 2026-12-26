@@ -1,6 +1,8 @@
 # SplitVault — programmable payments on Base Sepolia
 
-**Explore group escrow, undoable transfers, and recurring allowances using testnet tokens and a familiar web interface.**
+**Split expenses. Stay in control.** Explore group escrow, reversible transfers and recurring spending caps in a local simulation or on Base Sepolia.
+
+[Try locally](#try-it-locally) · [Demo walkthrough](docs/DEMO_WALKTHROUGH.md) · [Architecture](#architecture) · [Contributor guide](CONTRIBUTING.md) · [Testnet readiness](PRODUCTION_READINESS.md)
 
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs)](SplitVault/frontend/)
 [![Solidity](https://img.shields.io/badge/Solidity-Foundry-363636?logo=solidity)](SplitVault/contracts/)
@@ -8,9 +10,11 @@
 [![Smart Contract CI](https://github.com/akagyani/SplitVault/actions/workflows/contracts-ci.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/contracts-ci.yml)
 [![Frontend CI](https://github.com/akagyani/SplitVault/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/akagyani/SplitVault/actions/workflows/frontend-ci.yml)
 
-SplitVault was built for **CODE RELAY 5.0's Web3 track**. The prototype demonstrates what payment experiences can look like when programmable smart contracts handle escrow and allowances while embedded wallets lower onboarding friction.
+> **Testnet research prototype.** The local demo is simulated. DemoUSDC is a mock token on Base Sepolia and has no cash value. Do not use real money or production credentials. The contracts have not been independently audited; no public deployment is claimed here.
 
-> **Testnet research prototype.** DemoUSDC is a mock token on Base Sepolia and has no cash value. Do not use real money or production credentials. Contracts are not represented here as independently audited or production-ready.
+![SplitVault brand illustration: group escrow, cancel pending transfers, set and revoke spending caps. Testnet prototype, no real funds.](docs/brand/social-preview.png)
+
+Built for **CODE RELAY 5.0's Web3 track**, SplitVault explores how programmable smart contracts and embedded wallets can make shared payment workflows easier to understand.
 
 ## Features
 
@@ -31,7 +35,17 @@ npm ci
 npm run dev
 ```
 
-Visit `http://localhost:3000`. With required live configuration omitted, the frontend is documented to use a simulated demo mode. **Demo mode is not an onchain transaction.**
+Visit `http://localhost:3000`. With live configuration omitted, choose **Try the interactive demo** and then **Get $100 Demo Funds**. You don't need a wallet, API key or RPC endpoint for the simulation.
+
+| Try this | Expected behavior in the local simulation |
+|---|---|
+| Group pool | Create a $20 pool with four splits; pay $5, cancel and claim a refund. |
+| Reversible send | Send $10 to the demo friend, then undo before settlement. |
+| Recurring payment | Set a $15 cap, simulate a charge and revoke the mandate. |
+
+Use the [step-by-step demo walkthrough](docs/DEMO_WALKTHROUGH.md) for the matching receipt and mobile checks. **Demo mode is not an onchain transaction.** No downloadable release or hosted demo is asserted.
+
+### Explore the contracts and API
 
 To explore the Foundry contracts, open a separate terminal from the **repository root**:
 
@@ -133,9 +147,7 @@ flowchart LR
 | [`backend/`](backend/) | FastAPI service, persistence and indexer |
 | [`SplitVault/README.md`](SplitVault/README.md) | Extended deployment instructions |
 
-## Try the demo
-
-Run the frontend locally using the quick start above. Without live wallet and contract configuration, use the simulated demo to explore the payment flows without submitting onchain transactions.
+## Live testnet configuration
 
 For live Base Sepolia merchant simulation, configure the frontend's FastAPI adapter, the backend's Privy authentication and disposable demo merchant signer as described in the [deployment guide](SplitVault/README.md). A standalone frontend does not sign live merchant charges.
 
@@ -161,10 +173,10 @@ See [ROADMAP.md](ROADMAP.md) for the prioritized reliability, security and testn
 
 ## Contributing
 
-Bug reports, documentation improvements and reproducible testnet issues are welcome. Start with the [contribution guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md). Use our [security policy](SECURITY.md) for private vulnerability disclosure, rather than reporting vulnerabilities in public issues.
+Bug reports, documentation improvements and reproducible testnet issues are welcome. Start with the [contribution guide](CONTRIBUTING.md), [first-contribution ideas](docs/COMMUNITY_GROWTH.md#starter-issue-backlog) and [code of conduct](CODE_OF_CONDUCT.md). Use our [security policy](SECURITY.md) for private vulnerability disclosure, rather than reporting vulnerabilities in public issues.
 
 **Licensing:** A repository-wide license has not yet been adopted. Review the applicable file-level licensing terms and obtain maintainer permission before copying, redistributing or contributing code.
 
 ---
 
-If this project helps you explore Web3 payment UX, consider starring it and opening an issue with feedback.
+If this project helps you explore Web3 payment UX, consider starring it or opening an issue with specific feedback. Maintainers can use the [community launch checklist](docs/COMMUNITY_GROWTH.md) and [branding guide](docs/BRAND.md) after verifying release gates.

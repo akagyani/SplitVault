@@ -1,0 +1,71 @@
+# SplitVault brand and discoverability
+
+## Positioning
+
+**Split expenses. Stay in control.**
+
+SplitVault is a public testnet research prototype for programmable payment UX. The three product pillars are group escrow, time-buffered transfers and recurring spending caps. The local simulation needs no live wallet or funds. Live configuration targets Base Sepolia; neither a public deployment nor an independent security audit is claimed.
+
+Use the current in-app mark (a split vault dial), not a new unrelated logo. The social preview is a brand illustration, not a screenshot or evidence of a deployed product.
+
+| Token | Color | Meaning |
+| --- | --- | --- |
+| Ink | `#0f2d28` | Primary text and dark backgrounds |
+| Patina | `#0e7c66` | Primary action and positive state |
+| Marigold | `#f5b82e` | Pending/time-related state |
+| Signal | `#d92d20` | Revocation or danger |
+| Canvas | `#eef2f0` | Light background |
+
+The source of truth is [frontend design tokens](../SplitVault/frontend/src/app/globals.css) and [Logo](../SplitVault/frontend/src/components/ui/Logo.tsx). Do not communicate state through color alone.
+
+## Repository social preview
+
+- [PNG, 1280 × 640](brand/social-preview.png) — upload this to GitHub's social-preview setting; no transparency is required.
+- [Editable SVG](brand/social-preview.svg) — update when product pillars or branding change.
+
+The rendering uses DejaVu Sans as a portable substitute for the app's display font. To regenerate with Inkscape:
+
+```bash
+inkscape docs/brand/social-preview.svg --export-filename=docs/brand/social-preview.png
+```
+
+Inspect the exported image at full size and at small preview size. Keep it at 1280 × 640 and below 1 MB. Follow [GitHub's social preview instructions](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview).
+
+## Maintainer-only GitHub About settings
+
+The repository description previously used “walletless” and “gasless” without stating prerequisites. Embedded wallets are still wallets and sponsorship depends on configuration. Use this description instead:
+
+> Testnet prototype for programmable payments: group escrow, reversible transfers and recurring spending caps. Try a local demo or explore Base Sepolia.
+
+Recommended topics (copy one at a time into the About settings):
+
+```text
+web3
+blockchain
+payments
+programmable-payments
+base
+base-sepolia
+stablecoins
+smart-contracts
+solidity
+foundry
+escrow
+embedded-wallets
+privy
+nextjs
+typescript
+fastapi
+postgresql
+hackathon
+```
+
+These 18 topics describe the actual implementation and use case. Add them using [GitHub's topic guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics). Do not add an `open-source` topic before a repository-wide license is approved.
+
+1. On the repository home page, use the gear next to **About**; replace the description and add the topics.
+2. Leave **Website** empty until the hosted URL has passed the live or simulated demo acceptance checklist. A hosted simulation must be described as such.
+3. In **Settings → Social preview**, upload the reviewed PNG. A file committed in the repository does not automatically change this setting.
+4. Reopen the repository and verify description, topics and preview. Verify the current README in signed-out view.
+5. Follow the [community growth plan](COMMUNITY_GROWTH.md); do not publish claims of security certification, guaranteed gas sponsorship, reversibility after settlement or production readiness.
+
+Changes to GitHub settings are a separate maintainer action; this document does not modify them.
