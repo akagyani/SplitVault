@@ -5,6 +5,7 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 ## Unreleased
 
 ### Added
+- Manual, non-publishing strict release preflight, distribution metadata check, maintainer release checklist and draft prerelease notes.
 - Explicit demo-only frontend build, rejected live configuration, disabled merchant adapter, preview verifier and opt-in screenshot capture.
 - Local simulation walkthrough, contributor starter-task backlog, maintainer growth plan and branded social preview (not an actual UI screenshot).
 - Isolated Docker/PostgreSQL smoke tests, structured request logs and API admission controls.
@@ -29,10 +30,11 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 - All component CI checks run on pull requests targeting main.
 
 ### Removed
+- Previously identified raw development Anvil log from the current release tree (not from history).
 - Tracked Python bytecode, cache files and generated package metadata.
 - The broken README screenshot placeholder.
 
 ### Known limitations
-- Dependency Review configuration/access and existing npm advisories require follow-up.
+- Dependency Review passes on reviewed PRs; the existing Zod advisory remains a release blocker.
 - Live Privy/FastAPI testnet integration and concurrent payment handling still need validation.
 - The contracts have not been independently audited.

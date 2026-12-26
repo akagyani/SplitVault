@@ -11,7 +11,8 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [x] Verify successful Dependency Review runs.
 - [ ] Enable and verify required main branch checks.
 - [ ] Resolve current frontend dependency advisories with compatible updates.
-- [ ] Rotate any credentials that may previously have been exposed.
+- [ ] Review current tracked artifacts and full history; rotate any credentials that may previously have been exposed.
+- [ ] Complete strict release preflight and record independent rights/security sign-off.
 - [ ] Validate Privy-to-FastAPI merchant flows on Base Sepolia.
 
 ## Next: reliability and developer experience
@@ -43,7 +44,7 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [ ] Invite and review small community contributions after licensing is settled.
 - [ ] Publish a first versioned testnet release after the readiness gates pass.
 
-For the final review findings, evidence and launch gates, see [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+For the final review findings, evidence and launch gates, see [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and the [maintainer release checklist](docs/RELEASE_GATE.md).
 
 ## Not in scope for now
 

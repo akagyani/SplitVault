@@ -12,6 +12,8 @@ The public repository had **1 star, 0 forks, no topics, no homepage and no GitHu
 
 ## Before external launch
 
+Use the [maintainer release gate](RELEASE_GATE.md) and draft release notes only after the appropriate gates close.
+
 - [ ] Maintainers agree on a repository-wide license and contributor rights/permissions; add the chosen license through a reviewed PR. Do not use “open source” as a legal claim until then.
 - [ ] Resolve or document the wallet dependency advisory according to the [readiness gates](../PRODUCTION_READINESS.md); no public testnet launch with unclosed required gates.
 - [ ] Review tracked artifacts for secrets, protect main and confirm required CI checks.
