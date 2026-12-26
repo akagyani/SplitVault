@@ -24,12 +24,12 @@ SplitVault is a testnet research prototype for programmable group escrow, config
 | Backend image archive, checksum, migration revision | Pending |
 | Simulation preview URL and verification | Pending / omit if not hosted |
 | Testnet addresses and transaction evidence | Pending / omit if simulation-only |
-| License and notices | Pending rights approval |
+| License and notices | MIT for project-owned code/documentation; verify final asset notices and merged source |
 
 ### Known limitations
 
 - Open Zod advisory tracked in issue #20 at time of drafting; release remains blocked until it is resolved and compatible wallet flows are tested.
-- Repository-wide licensing and publication rights need explicit approval.
+- The project-owned software and documentation are MIT-licensed; exact release asset distribution and publication still require review.
 - Testnet wallet authentication, recovery, contract verification and finality need end-to-end evidence before a live trial.
 - No mainnet or real funds; independent contract and application security review still required for any real-value consideration.
 

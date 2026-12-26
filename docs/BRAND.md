@@ -60,7 +60,7 @@ postgresql
 hackathon
 ```
 
-These 18 topics describe the actual implementation and use case. Add them using [GitHub's topic guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics). Do not add an `open-source` topic before a repository-wide license is approved.
+These 18 topics describe the actual implementation and use case. Add them using [GitHub's topic guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics). An `open-source` topic is appropriate once the approved [MIT license](../LICENSE) is merged into the default branch. Do not imply that a public deployment has been verified.
 
 1. On the repository home page, use the gear next to **About**; replace the description and add the topics.
 2. Leave **Website** empty until the hosted URL has passed the live or simulated demo acceptance checklist. A hosted simulation must be described as such.

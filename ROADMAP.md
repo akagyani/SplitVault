@@ -9,8 +9,8 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [x] Configure frontend, backend and contract CI plus Dependabot.
 - [x] Publish a security disclosure policy.
 - [x] Verify successful Dependency Review runs.
-- [ ] Enable and verify required main branch checks.
-- [ ] Resolve current frontend dependency advisories with compatible updates.
+- [ ] Apply and verify the [proposed main branch protection](docs/BRANCH_PROTECTION.md).
+- [ ] Resolve current frontend dependency advisories with compatible updates ([Phase 21 registry recheck](docs/DEPENDENCY_REVIEW.md)).
 - [ ] Review current tracked artifacts and full history; rotate any credentials that may previously have been exposed.
 - [ ] Complete strict release preflight and record independent rights/security sign-off.
 - [ ] Validate Privy-to-FastAPI merchant flows on Base Sepolia.
@@ -30,7 +30,8 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [x] Document a reproducible local simulation walkthrough based on browser regression tests.
 - [x] Capture and review sanitized screenshots from the local demo build; document source and limitations.
 - [ ] Verify mobile toast placement and dismissal during action sequences.
-- [ ] Agree on repository-wide licensing and existing contributor permissions.
+- [x] Adopt MIT for project-owned software and documentation after maintainer confirmation of rights.
+- [ ] Review license notices and artifact-specific distribution rights before release.
 
 ## Later: testnet adoption
 
