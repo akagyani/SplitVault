@@ -159,7 +159,7 @@ For live Base Sepolia merchant simulation, configure the frontend's FastAPI adap
 
 Pull requests targeting `main` run three independent component checks: backend tests, pip-audit and Docker/PostgreSQL smoke tests, Foundry build/test/format, and frontend lint/typecheck/production build and Chromium browser tests. The Dependency Review workflow checks newly introduced high/critical dependency vulnerabilities. Dependency Review requires GitHub's dependency graph to be enabled.
 
-Frontend npm audit is initially report-only: review its logs and warnings separately, and address confirmed advisories before release. Dependabot is configured for weekly npm, Python, and GitHub Actions updates. Backend and frontend audits also run weekly. No wallet keys or live RPC configuration are required by these workflows. Check the latest GitHub Actions runs for actual results.
+Frontend development CI npm audit is report-only: review its logs and warnings separately, and address confirmed advisories before release. Dependabot is configured for weekly npm, Python, and GitHub Actions updates. Backend and frontend audits also run weekly. No wallet keys or live RPC configuration are required by these workflows. Check the latest GitHub Actions runs for actual results. For release assessment use the separate [strict release preflight and maintainer checklist](docs/RELEASE_GATE.md); this workflow does not publish or deploy anything.
 
 ## Security notes
 

@@ -2,6 +2,8 @@
 
 ## 0. Credential-free demo preview (recommended first)
 
+Before generating or publishing a candidate, review the [maintainer release gate](docs/RELEASE_GATE.md), including rights review and strict audits. A passing preflight alone is not release approval.
+
 Use the [dedicated simulation preview guide](docs/DEMO_DEPLOYMENT.md) for a separate, access-restricted frontend with live merchant actions disabled. It requires no backend, database, RPC or Privy credentials. The sections below describe actual testnet infrastructure for a reviewed, separately approved trial; do not use them to launch the simulation.
 
 ## 1. Prerequisites

@@ -3,8 +3,7 @@
 A dedicated frontend build is the smallest deployable preview of SplitVault.
 No wallet login, testnet RPC, real payment, backend, database or merchant secret
 is needed for it. It is not a release of the live signing/payment service.
-Use a private, access-restricted preview until licensing, dependency review
-and the [readiness gates](../PRODUCTION_READINESS.md) are resolved. Do not use
+Do not deploy until maintainer approval of applicable rights and security requirements. Use a private, access-restricted preview until licensing, dependency review and the [readiness gates](../PRODUCTION_READINESS.md) are resolved; follow the [maintainer release gate](RELEASE_GATE.md). Do not use
 production credentials or real funds.
 
 ## 1. Build locally with an explicit safety lock

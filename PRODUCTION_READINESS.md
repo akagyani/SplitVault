@@ -1,8 +1,9 @@
 # SplitVault — testnet readiness review
 
-**Review date:** 26 December 2026
+**Latest review:** 26 December 2026 (Phase 20)
 **Audited branch:** `main`
-**Audited commit:** [35eb11d067b57436f5e820d60fab9b4147bec575](https://github.com/akagyani/SplitVault/commit/35eb11d067b57436f5e820d60fab9b4147bec575)
+**Audited commit:** [09fb9205da5176820680a6bc55902669981bfb04](https://github.com/akagyani/SplitVault/commit/09fb9205da5176820680a6bc55902669981bfb04)
+**Earlier Phase 17 baseline:** [35eb11d067b57436f5e820d60fab9b4147bec575](https://github.com/akagyani/SplitVault/commit/35eb11d067b57436f5e820d60fab9b4147bec575)
 **Assessment:** engineering review of the current repository, **not an independent security audit or production certification**.
 
 ## Decision
@@ -12,6 +13,79 @@ local development and isolated simulated demos. An invitation-only Base Sepolia
 trial is conditional on the release gates below. **Do not use real funds, mainnet
 deployments, or production credentials.** Do not publicly launch as a
 security-audited, production-ready payment protocol.
+
+## Phase 20 — current go/no-go review
+
+The merged Phase 19 [PR #35](https://github.com/akagyani/SplitVault/pull/35)
+contains the dedicated simulation build. The PR head was
+`7770caa00524977f9f2f92415e996ea3db3a790c`; main is now the audited
+merge SHA above. The four PR workflows (five jobs) completed successfully.
+The main push triggered Frontend CI, which also completed successfully; it
+did not rerun every component because push filters apply. The logs establish:
+
+| Evidence | Observed result | Source |
+| --- | --- | --- |
+| Backend suite | 137 passed, 1 skipped, 8 warnings; pip-audit reported no known vulnerabilities for the resolved environment | [Backend run](https://github.com/akagyani/SplitVault/actions/runs/51964808418) |
+| PostgreSQL/Docker | Migrations, readiness/liveness, non-root runtime, worker isolation and outage smoke passed | [Backend run](https://github.com/akagyani/SplitVault/actions/runs/51964808418) |
+| Solidity | 89 passed, 0 failed, 0 skipped across seven suites; build and formatting passed | [Contracts run](https://github.com/akagyani/SplitVault/actions/runs/51964808459) |
+| Node 22 frontend | 13 passed, 1 skipped (optional capture); lint, types and production build passed | [PR run](https://github.com/akagyani/SplitVault/actions/runs/51964808455), [main push](https://github.com/akagyani/SplitVault/actions/runs/51965069167) |
+| Local demo capture | 14 passed including optional capture; reviewed desktop/mobile screenshots, deliberate config rejection and built merchant-route denial | [Local verification record](docs/DEMO_VERIFICATION.md) |
+| Dependency change review | Passed | [Dependency Review](https://github.com/akagyani/SplitVault/actions/runs/51964808434) |
+| Existing npm advisory | High-severity Zod advisory GHSA-mrhx-c7xc-m3w5; ten high-severity dependency-chain entries on both PR and main; report-only | [main push audit log](https://github.com/akagyani/SplitVault/actions/runs/51965069167), [open issue #20](https://github.com/akagyani/SplitVault/issues/20) |
+| Manual candidate/preflight | No manual workflow run found for audited main; Phase 20 strict preflight is proposed and unexecuted on GitHub | [release gate](docs/RELEASE_GATE.md) |
+
+Repository metadata confirms main is public and the connected maintainer has
+admin access. A root LICENSE or common alternate filename was not found at
+the audited SHA; the earlier MIT SPDX declaration remains file-specific.
+The historical raw Anvil log is still tracked at this SHA; its previous
+review identified development-key material, but values were not retrieved or
+included in this review. The proposed change removes that named file from
+the current tree only. Full-history scanning, credential rotation if
+necessary, and review of other artifacts remain mandatory.
+
+Current branch protection, topics, homepage, stars/forks and published
+release inventory could not be refreshed through the available metadata
+connector; the repository browser navigation timed out. Earlier Phase 17/18
+observations are historical, not confirmed current values. No license decision,
+rule settings, tags, deployment, audit suppression or public launch were made.
+
+**Current verdict:** verified local simulation; no public distribution or
+hosted/live-testnet launch approval. A manual, strict dependency and mechanical
+metadata preflight, a maintainer release checklist and draft release notes are
+proposed. A strict preflight is not a substitute for human sign-off, live
+integration or independent review; it is not a required development PR check.
+See [the release gate](docs/RELEASE_GATE.md) for precise next actions.
+
+## Updated qualitative score — merged main only
+
+The same 100-point rubric is used; this reflects post-Phase 17 hardening and
+Phase 19 verified simulation, not proposed Phase 20 changes.
+
+| Criterion | Score | Evidence and limitation |
+| --- | ---: | --- |
+| Code quality | 12/15 | Modular typed services and tests; receipt provenance remains incomplete. |
+| Architecture/scalability | 8/10 | Independent indexer/API and transactional projections; distributed gateway controls and recovery unverified. |
+| Security | 8/15 | Phase 17 authorization/chain checks and Phase 19 simulation isolation are merged; existing npm finding, raw historical log, no independent audit. |
+| Performance | 6/10 | Synthetic read benchmark and query improvements; no representative production load results. |
+| Testing/reliability | 9/10 | Verified backend, Solidity, Docker and Chromium regression runs; live integration skipped. |
+| Documentation | 9/10 | Reviewed walkthrough, screenshots, deployment and operations guides; no verified live deployment. |
+| DevOps/readiness | 8/10 | Pinned workflows, audit, candidate packaging and smoke coverage; main rules and candidate execution not established. |
+| Developer experience | 4/5 | Demo without credentials, quickstart, Compose and tests; live setup and mobile toast follow-up remain. |
+| Open-source readiness | 2/5 | Governance and contribution guides; no repository-wide license. |
+| Innovation/usefulness | 4/5 | Combined group escrow, reversible sends and recurring limits; use-case fit not market-validated. |
+| Discoverability/growth | 3/5 | Branding and launch materials prepared; current metrics/settings unverified. |
+| **Total** | **73/100** | **Capable testnet research prototype; not production-ready.** |
+
+Compared with the previous 71/100 Phase 17 baseline, security and
+documentation gain one point each. The score is a subjective engineering
+assessment, not an independent audit, claim of adoption or security guarantee.
+
+## Historical Phase 17 review
+
+The following findings, references and original score refer to the earlier
+Phase 17 baseline. They are preserved for traceability; the subsequent merged
+changes addressed the four Phase 17 findings. The remaining gates below still
+need the specific closure evidence unless updated above.
 
 ## Evidence from Phase 16
 
@@ -37,7 +111,7 @@ successfully and measured two rather than three SQL SELECTs on the affected
 steady-state authenticated read routes. These were in-process SQLite results,
 not a production PostgreSQL load or network capacity measurement.
 
-## Verified findings addressed in this change
+## Verified findings addressed by Phase 17
 
 Path and line references below refer to the audited main commit, before
 the changes in this review. The fixes are implemented and regression-tested
@@ -87,7 +161,7 @@ and 8 warnings in 15.05 seconds. GitHub CI must still verify the change itself.
 - [ ] Obtain independent smart-contract and application security review
   before any consideration of a real-value deployment.
 
-## Provisional maturity score
+## Historical provisional maturity score (Phase 17 baseline)
 
 This is a qualitative engineering score of the audited source, not a measured
 security guarantee or adoption forecast. The points reflect observed evidence
@@ -108,7 +182,7 @@ and limitations; the proposed changes are not counted as merged.
 | Discoverability/growth | 3/5 | Clear README and project purpose; repository metadata showed 1 star, 0 forks, no topics/homepage and no GitHub Release at review time. No adoption promise. |
 | **Total** | **71/100** | **Strong testnet engineering progress; not production-ready.** |
 
-## Scope and limitations
+## Historical Phase 17 scope and limitations
 
 Reviewed current source paths for the authentication, merchant, receipt,
 indexing, deployment, API controls and Solidity payment lifecycle; relevant
