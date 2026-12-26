@@ -1,8 +1,11 @@
 """Privy JWT verification and server-side wallet ownership resolution."""
 
+import asyncio
+from collections import OrderedDict
 from dataclasses import dataclass
 import time
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import jwt
@@ -13,6 +16,12 @@ from app.core.logging import get_logger
 from app.core.security import ADDRESS_RE, normalize_address
 
 logger = get_logger(__name__)
+
+_JWKS_TTL_SECONDS = 3600
+_JWKS_REFRESH_COOLDOWN_SECONDS = 30
+_USER_CACHE_TTL_SECONDS = 60
+_USER_CACHE_MAX_ENTRIES = 2048
+_MAX_TOKEN_LENGTH = 16_384
 
 
 @dataclass(frozen=True)
@@ -39,7 +48,9 @@ class PrivyAuthService:
         self._settings = settings or get_settings()
         self._http = http_client
         self._jwks_cache: tuple[float, dict[str, Any]] | None = None
-        self._user_cache: dict[str, tuple[float, tuple[str | None, tuple[tuple[str, str], ...]]]] = {}
+        self._jwks_lock = asyncio.Lock()
+        self._last_forced_refresh: float | None = None
+        self._user_cache: OrderedDict[str, tuple[float, tuple[str | None, tuple[tuple[str, str], ...]]]] = OrderedDict()
 
     async def _client(self) -> tuple[httpx.AsyncClient, bool]:
         if self._http is not None:
@@ -51,37 +62,55 @@ class PrivyAuthService:
         if not jwks_url:
             raise ServiceUnavailableError("Privy authentication is not configured.", code="auth-not-configured")
 
-        now = time.monotonic()
-        if not force_refresh and self._jwks_cache is not None:
-            cached_at, data = self._jwks_cache
-            if now - cached_at < 3600:
-                return data
+        # Coalesce simultaneous cold-cache requests, and bound forced refreshes
+        # triggered by an untrusted JWT header's unknown key identifier.
+        async with self._jwks_lock:
+            now = time.monotonic()
+            if self._jwks_cache is not None:
+                cached_at, data = self._jwks_cache
+                if not force_refresh and now - cached_at < _JWKS_TTL_SECONDS:
+                    return data
+                if (force_refresh and self._last_forced_refresh is not None
+                        and now - self._last_forced_refresh < _JWKS_REFRESH_COOLDOWN_SECONDS):
+                    # The caller still verifies that its requested key exists.
+                    return data
+            if force_refresh:
+                self._last_forced_refresh = now
 
-        client, should_close = await self._client()
-        try:
-            resp = await client.get(jwks_url)
-            resp.raise_for_status()
-            data = resp.json()
-            self._jwks_cache = (now, data)
-            return data
-        except httpx.HTTPError as exc:
-            logger.warning("privy_jwks_fetch_failed", error_type=type(exc).__name__)
-            raise ServiceUnavailableError("Unable to reach authentication keys.", code="auth-upstream-error") from exc
-        finally:
-            if should_close:
-                await client.aclose()
+            client, should_close = await self._client()
+            try:
+                resp = await client.get(jwks_url)
+                resp.raise_for_status()
+                data = resp.json()
+                if (not isinstance(data, dict) or not isinstance(data.get("keys"), list)
+                        or not all(isinstance(key, dict) for key in data["keys"])):
+                    raise ServiceUnavailableError("Invalid authentication keys.", code="auth-upstream-error")
+                self._jwks_cache = (time.monotonic(), data)
+                return data
+            except (httpx.HTTPError, ValueError) as exc:
+                logger.warning("privy_jwks_fetch_failed", error_type=type(exc).__name__)
+                raise ServiceUnavailableError("Unable to reach authentication keys.", code="auth-upstream-error") from exc
+            finally:
+                if should_close:
+                    await client.aclose()
 
     async def verify_access_token(self, token: str) -> str:
         """Verify Privy JWT signature, issuer, audience, and expiry; return Privy DID."""
         if not self._settings.privy_app_id:
             raise ServiceUnavailableError("Privy authentication is not configured.", code="auth-not-configured")
 
+        if len(token) > _MAX_TOKEN_LENGTH:
+            raise UnauthorizedError("Invalid access token.")
         try:
             header = jwt.get_unverified_header(token)
         except jwt.InvalidTokenError as exc:
             raise UnauthorizedError("Invalid access token header.") from exc
 
+        if header.get("alg") != "ES256":
+            raise UnauthorizedError("Invalid access token algorithm.")
         kid = header.get("kid")
+        if kid is not None and (not isinstance(kid, str) or len(kid) > 256):
+            raise UnauthorizedError("Invalid signing key identifier.")
         jwks = await self._get_jwks()
         keys = jwks.get("keys", [])
         matching = [k for k in keys if not kid or k.get("kid") == kid]
@@ -91,7 +120,10 @@ class PrivyAuthService:
         if not matching:
             raise UnauthorizedError("Unknown signing key.")
 
-        public_key = jwt.PyJWK(matching[0]).key
+        try:
+            public_key = jwt.PyJWK(matching[0]).key
+        except (jwt.PyJWTError, ValueError, TypeError) as exc:
+            raise ServiceUnavailableError("Invalid authentication keys.", code="auth-upstream-error") from exc
         try:
             claims = jwt.decode(
                 token,
@@ -112,12 +144,18 @@ class PrivyAuthService:
             raise UnauthorizedError("Invalid subject claim.")
         return privy_did
 
-    async def resolve_user_wallets(self, privy_did: str) -> tuple[str | None, tuple[tuple[str, str], ...]]:
+    async def resolve_user_wallets(
+        self, privy_did: str, *, force_refresh: bool = False,
+    ) -> tuple[str | None, tuple[tuple[str, str], ...]]:
         """Fetch verified wallets for a Privy DID from Privy's server API."""
         now = time.monotonic()
         cached = self._user_cache.get(privy_did)
-        if cached is not None and now - cached[0] < 300:
+        if not force_refresh and cached is not None and now - cached[0] < _USER_CACHE_TTL_SECONDS:
+            self._user_cache.move_to_end(privy_did)
             return cached[1]
+        # Never fall back to an old ownership result after a forced refresh
+        # fails or the identity provider removes the user.
+        self._user_cache.pop(privy_did, None)
 
         app_id = self._settings.privy_app_id
         app_secret = self._settings.privy_app_secret.get_secret_value() if self._settings.privy_app_secret else None
@@ -127,7 +165,7 @@ class PrivyAuthService:
         client, should_close = await self._client()
         try:
             resp = await client.get(
-                f"https://auth.privy.io/api/v1/users/{privy_did}",
+                f"https://auth.privy.io/api/v1/users/{quote(privy_did, safe=':')}",
                 auth=(app_id, app_secret),
                 headers={"privy-app-id": app_id},
             )
@@ -135,7 +173,11 @@ class PrivyAuthService:
                 raise UnauthorizedError("User not found in identity provider.")
             resp.raise_for_status()
             payload = resp.json()
-        except httpx.HTTPError as exc:
+            if (not isinstance(payload, dict) or payload.get("id") != privy_did
+                    or not isinstance(payload.get("linked_accounts"), list)
+                    or not all(isinstance(account, dict) for account in payload["linked_accounts"])):
+                raise ServiceUnavailableError("Invalid identity provider response.", code="privy-upstream-error")
+        except (httpx.HTTPError, ValueError) as exc:
             logger.warning("privy_user_lookup_failed", error_type=type(exc).__name__)
             raise ServiceUnavailableError("Unable to verify wallet ownership.", code="privy-upstream-error") from exc
         finally:
@@ -166,13 +208,16 @@ class PrivyAuthService:
                 deduped.append((addr, w_type))
 
         result = (email, tuple(deduped))
-        self._user_cache[privy_did] = (now, result)
+        self._user_cache[privy_did] = (time.monotonic(), result)
+        self._user_cache.move_to_end(privy_did)
+        while len(self._user_cache) > _USER_CACHE_MAX_ENTRIES:
+            self._user_cache.popitem(last=False)
         return result
 
-    async def authenticate(self, token: str) -> AuthenticatedIdentity:
+    async def authenticate(self, token: str, *, force_wallet_refresh: bool = False) -> AuthenticatedIdentity:
         """Verify JWT and resolve verified wallets."""
         privy_did = await self.verify_access_token(token)
-        email, wallets = await self.resolve_user_wallets(privy_did)
+        email, wallets = await self.resolve_user_wallets(privy_did, force_refresh=force_wallet_refresh)
         if not wallets:
             raise ForbiddenError("No verified wallet linked to this account.", code="no-verified-wallet")
         return AuthenticatedIdentity(privy_did=privy_did, email=email, wallets=wallets)

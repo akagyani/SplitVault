@@ -370,3 +370,22 @@ controlled load with representative identities. Keep normal security limits
 enabled, stop on unexpected 429/5xx, and do not target production or live
 payment/signing endpoints. Do not extrapolate SQLite timings into a
 production capacity estimate.
+
+
+## Authentication and signing safety
+
+Authenticated read requests use a bounded 60-second per-process wallet cache
+(maximum 2,048 entries). State-changing identity dependencies and merchant
+charges must resolve current ownership with Privy; a failed fresh lookup
+does not authorize using a stale cached wallet. Unknown JWT signing keys
+can trigger at most one forced JWKS refresh per 30 seconds per service
+instance. A recently rotated key may require a brief retry. Do not treat
+these limits as a distributed gateway or real-time revocation mechanism.
+
+Demo merchant charging, signing, and broadcasting reject configured chains
+other than Base Sepolia (84532), including local Anvil with another chain ID.
+Use chain ID 84532 and a disposable development account for local signing
+tests. Reads still validate the configured RPC chain. A successful known
+contract transaction hash does not establish ownership or prove the
+user-entered receipt metadata; do not present saved display receipts as
+independently verified payment records.

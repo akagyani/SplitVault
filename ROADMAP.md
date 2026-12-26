@@ -8,19 +8,24 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [x] Require merchant authentication and verify subscription ownership.
 - [x] Configure frontend, backend and contract CI plus Dependabot.
 - [x] Publish a security disclosure policy.
-- [ ] Verify successful Dependency Review runs and enable required checks.
+- [x] Verify successful Dependency Review runs.
+- [ ] Enable and verify required main branch checks.
 - [ ] Resolve current frontend dependency advisories with compatible updates.
 - [ ] Rotate any credentials that may previously have been exposed.
 - [ ] Validate Privy-to-FastAPI merchant flows on Base Sepolia.
 
 ## Next: reliability and developer experience
 
-- [ ] Prevent duplicate concurrent merchant jobs with atomic database constraints.
-- [ ] Harden signer nonce handling and persistent recovery of submitted jobs.
-- [ ] Correct indexer reorganization handling and transactional projection updates.
-- [ ] Add regression tests for concurrent requests, failures and event replay.
-- [ ] Improve wallet error and empty states, keyboard navigation and mobile usability.
-- [ ] Verify reproducible installation and testnet deployment instructions.
+- [x] Prevent duplicate concurrent merchant jobs with atomic database constraints.
+- [x] Harden signer nonce handling and provide read-only reconciliation for submitted jobs.
+- [ ] Validate shared signer contention and implement reviewed recovery/finality policy.
+- [x] Make indexer projections transactional, detect divergence and document scoped testnet recovery.
+- [ ] Verify reorg recovery and stale-receipt reconciliation on actual testnet.
+- [x] Add regression tests for concurrent requests, failures and event replay.
+- [x] Add onboarding, keyboard navigation and responsive demo improvements.
+- [ ] Verify real-wallet accessibility and mobile error flows.
+- [x] Add Docker smoke checks, performance benchmark, and versioned candidate tooling.
+- [ ] Verify manual release candidate and live testnet deployment.
 - [ ] Publish sanitized screenshots and a reproducible demo walkthrough.
 - [ ] Agree on repository-wide licensing and existing contributor permissions.
 
@@ -31,6 +36,8 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [ ] Improve transaction status messaging and receipt export.
 - [ ] Document deployment addresses and versioned testnet artifacts.
 - [ ] Invite and review small community contributions.
+
+For the final review findings, evidence and launch gates, see [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
 
 ## Not in scope for now
 

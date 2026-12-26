@@ -184,3 +184,50 @@ async def test_broadcast_hash_mismatch_is_not_success(test_settings: Settings) -
     with pytest.raises(ServiceUnavailableError) as error:
         await svc.broadcast_merchant_charge(SignedMerchantCharge("0x" + "a" * 64, 1, b"test"))
     assert error.value.code == "tx-hash-mismatch"
+
+
+async def test_receipt_hash_verification_requires_configured_contract(test_settings):
+    cfg = test_settings.model_copy(update={
+        "demo_usdc_address": None, "group_pool_address": None,
+        "recurring_allowance_address": None, "reversible_transfer_address": None,
+    })
+    svc = ContractReadService(MagicMock(), cfg)
+    svc.get_transaction_receipt = AsyncMock(return_value={"status": 1, "logs": []})
+    assert not await svc.verify_splitvault_transaction("0x" + "1" * 64)
+    svc.get_transaction_receipt.assert_not_awaited()
+
+
+async def test_receipt_verification_rejects_unrelated_or_reverted_transactions(test_settings):
+    svc = ContractReadService(MagicMock(), test_settings)
+    svc.get_transaction_receipt = AsyncMock(return_value={
+        "status": 1, "logs": [{"address": "0x" + "9" * 40}],
+    })
+    assert not await svc.verify_splitvault_transaction("0x" + "1" * 64)
+    svc.get_transaction_receipt.return_value = {
+        "status": 0, "logs": [{"address": test_settings.group_pool_address}],
+    }
+    assert not await svc.verify_splitvault_transaction("0x" + "1" * 64)
+
+
+@pytest.mark.parametrize("chain", [1, 8453, 31337])
+async def test_demo_signing_and_broadcast_refuse_other_chains(test_settings, chain):
+    from app.services.blockchain.contracts import SignedMerchantCharge
+    from app.services.merchant.merchant_service import MerchantPaymentService
+
+    cfg = test_settings.model_copy(update={"chain_id": chain})
+    provider = MagicMock()
+    provider.execute = AsyncMock()
+    svc = ContractReadService(provider, cfg)
+    repo = MagicMock()
+    repo.check_and_increment_rate_limit = AsyncMock()
+    merchant = MerchantPaymentService(repo, svc, cfg)
+    with pytest.raises(ServiceUnavailableError, match="restricted to Base Sepolia"):
+        await merchant.execute_demo_charge(
+            mandate_id=1, amount=10, rate_limit_key="test", verified_wallets=["0x" + "1" * 40],
+        )
+    with pytest.raises(ServiceUnavailableError, match="restricted to Base Sepolia"):
+        await svc.prepare_merchant_charge(1, 10, "not-a-key")
+    with pytest.raises(ServiceUnavailableError, match="restricted to Base Sepolia"):
+        await svc.broadcast_merchant_charge(SignedMerchantCharge("0x" + "1" * 64, 1, b"test"))
+    repo.check_and_increment_rate_limit.assert_not_awaited()
+    provider.execute.assert_not_awaited()

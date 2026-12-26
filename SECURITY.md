@@ -17,6 +17,9 @@ main branch.
 SplitVault is not independently security-audited and should not
 be used with real funds or production credentials.
 
+For the current testnet release gates and known limitations, see
+[PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).
+
 ## Reporting a Vulnerability
 
 We welcome responsible vulnerability disclosures from security

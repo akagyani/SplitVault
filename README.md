@@ -147,6 +147,8 @@ Frontend npm audit is initially report-only: review its logs and warnings separa
 
 ## Security notes
 
+See the [testnet readiness review](PRODUCTION_READINESS.md) for verified CI evidence, current security limitations and release gates. SplitVault is not production-ready.
+
 - Never commit a deployer private key, merchant key, or `.env` file.
 - Use a disposable Base Sepolia wallet for development.
 - A configurable undo window is not a reversal guarantee once a transfer has settled.

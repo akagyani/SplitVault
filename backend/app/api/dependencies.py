@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -61,6 +61,7 @@ def _extract_bearer(authorization: str | None) -> str | None:
 
 
 async def get_current_identity(
+    request: Request,
     authorization: str | None = Header(default=None),
     auth_svc: PrivyAuthService = Depends(get_auth_service),
     identity_repo: IdentityRepository = Depends(get_identity_repo),
@@ -72,7 +73,12 @@ async def get_current_identity(
     if not token:
         raise UnauthorizedError("Sign in to continue.")
 
-    identity = await auth_svc.authenticate(token)
+    # Reads may use the short-lived bounded cache; writes must check current
+    # wallet ownership with Privy before updating any payment-related state.
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        identity = await auth_svc.authenticate(token, force_wallet_refresh=True)
+    else:
+        identity = await auth_svc.authenticate(token)
 
     await identity_repo.sync_user_with_wallets(
         identity.privy_did,
@@ -130,7 +136,7 @@ async def get_merchant_caller(
     if not token:
         raise UnauthorizedError("Authentication required.")
 
-    identity = await auth_svc.authenticate(token)
+    identity = await auth_svc.authenticate(token, force_wallet_refresh=True)
 
     await identity_repo.sync_user_with_wallets(
         identity.privy_did,
