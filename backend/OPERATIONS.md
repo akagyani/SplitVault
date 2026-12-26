@@ -299,3 +299,74 @@ intended payment. An RPC outage or invisible receipt is not proof that a
 transaction did not execute. Do not delete a reservation, automatically
 re-sign a payment, or mark a job failed just because it is old or lacks a hash.
 The tool intentionally does not perform state transitions or automatic sends.
+
+## Backend read API benchmarking
+
+From `backend/` with the project dependencies installed:
+
+```bash
+python -m benchmarks.read_api --rows 2000 --requests 300 --concurrency 1 8 16 --output benchmark-results.json
+```
+
+On Windows, use the activated virtual environment or
+`.\.venv\Scripts\python.exe -m benchmarks.read_api` with the same arguments.
+Use a new output filename for every run; the benchmark refuses to overwrite
+an existing report. The manual **Backend Read Benchmark** GitHub Actions
+workflow runs the same workload and uploads its JSON report for 14 days.
+The ordinary backend pytest suite runs a smaller benchmark that enforces
+response correctness and deterministic query counts, not timing thresholds.
+
+### What it measures
+
+- A new temporary file-based SQLite database, created from ORM metadata,
+  containing the given number of synthetic pools, contributions, transfers,
+  mandates and receipts per domain table. Half of the private payment rows
+  belong to the pre-seeded synthetic wallet. No real wallet data is used.
+- Real FastAPI GET routes for liveness, database readiness, pools, transfers,
+  mandates and receipts, with API guard and request correlation middleware.
+  It substitutes a private fake Privy authentication service only inside the
+  isolated ASGI app, retaining the real identity synchronization dependency.
+- Bounded closed-loop concurrent requests, evenly distributed among routes.
+  Each level warms all six routes first. The response validator checks
+  expected IDs, wallet filtering, order, limit, pool contribution and
+  pagination cursor; a wrong HTTP 200 still counts as failed.
+- Successful responses' nearest-rank p50/p95/p99 request latency, successful
+  requests per second (including failed attempts in elapsed time), per-route
+  counts and status distributions (status 0 means a transport timeout/error).
+  SQL counts measure cursor executions on the benchmark engine, excluding
+  connection pre-ping/transaction boundaries and setup. Latency excludes
+  queue time before dispatch and client-side correctness verification.
+- The steady-state transfer, mandate and receipt paths now skip the redundant
+  post-commit user reload: two SELECTs rather than three for the pre-seeded
+  identity. Identity and wallet updates still commit before authorization
+  proceeds; callers that require a fresh ORM result retain the original
+  repository method.
+
+The benchmark never binds a network port, uses a supplied database URL, sends
+transactions, invokes live RPC/Privy, or writes to a configured database.
+Admission budgets are raised only for the temporary app, and the indexer is
+not started. This measures neither real authentication overhead nor
+first-login contention, request admission under production settings, HTTP
+network/TLS latency, real PostgreSQL concurrency, or worker/RPC throughput.
+The benchmark uses the ORM schema; migration execution and PostgreSQL
+readiness remain covered separately by the normal CI smoke tests.
+
+### Compare results and set budgets
+
+Run the same command on each revision with the same dependency versions,
+machine, workload, configuration and page size. Repeat at least three times
+and compare per-route medians and tail latency; record machine/CPU allocation,
+memory, Git revision and dependency versions. The JSON report includes
+runtime versions and workload parameters. Short runs are useful for smoke
+testing, not reliable p99 estimates. A failed request makes the command exit
+nonzero; p50/p95/p99 are calculated from successful responses only and are
+null when none succeed. An optional `--max-p95-ms` gates each route against
+an explicitly selected machine-specific budget, never a universal CI SLA.
+
+For a later staging capacity exercise, use a freshly migrated, isolated
+PostgreSQL test database and synthetic testnet data. Measure query plans,
+connection-pool wait, CPU, memory, HTTP status counts, and p95/p99 under a
+controlled load with representative identities. Keep normal security limits
+enabled, stop on unexpected 429/5xx, and do not target production or live
+payment/signing endpoints. Do not extrapolate SQLite timings into a
+production capacity estimate.

@@ -30,7 +30,25 @@ class IdentityRepository:
         email: str | None,
         verified_wallets: list[tuple[str, str]],
     ) -> User:
-        """Upsert user and synchronize verified wallet ownership."""
+        """Persist identity and return a freshly loaded user with wallets."""
+        user = await self._persist_user_with_wallets(privy_did, email, verified_wallets)
+        return (await self.get_user_by_did(privy_did)) or user
+
+    async def sync_user_with_wallets(
+        self,
+        privy_did: str,
+        email: str | None,
+        verified_wallets: list[tuple[str, str]],
+    ) -> None:
+        """Persist verified ownership when the caller needs no ORM result."""
+        await self._persist_user_with_wallets(privy_did, email, verified_wallets)
+
+    async def _persist_user_with_wallets(
+        self,
+        privy_did: str,
+        email: str | None,
+        verified_wallets: list[tuple[str, str]],
+    ) -> User:
         # Privy already deduplicates wallets; preserve the first verified
         # occurrence here too, including the primary-wallet order.
         normalized: dict[str, str] = {}
@@ -68,4 +86,4 @@ class IdentityRepository:
                 wallet.is_primary = idx == 0
 
         await self.session.commit()
-        return (await self.get_user_by_did(privy_did)) or user
+        return user

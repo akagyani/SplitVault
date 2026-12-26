@@ -74,6 +74,14 @@ advancement on checkpoint divergence; see the
 [indexer recovery runbook](backend/OPERATIONS.md#checkpoint-mismatch-or-incomplete-legacy-history)
 for explicit testnet recovery and limitations.
 
+### Backend read benchmarking
+
+From `backend/`, run `python -m benchmarks.read_api` for an isolated synthetic
+load test of six API routes. It reports latency percentiles, successful
+throughput, errors and SQL statement counts without real credentials or
+external RPC. See the [benchmark guide](backend/OPERATIONS.md#backend-read-api-benchmarking)
+for reproducible workloads, the manual CI report, and performance limitations.
+
 ### Browser end-to-end tests
 
 From `SplitVault/frontend`, after `npm ci`:

@@ -30,3 +30,6 @@ htmlcov/
 *.sqlite
 *.sqlite3
 *.log
+
+# Generated local benchmark reports
+benchmark-results*.json
