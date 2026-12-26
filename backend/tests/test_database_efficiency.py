@@ -10,6 +10,7 @@ from alembic.config import Config
 import pytest
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 from app.models.operations import TxReceipt
@@ -149,7 +150,9 @@ def test_receipt_index_migration_preserves_rows_and_removes_single_wallet_sort(
     monkeypatch.setenv("DATABASE_URL", async_url)
     monkeypatch.setenv("DATABASE_DIRECT_URL", async_url)
     get_settings.cache_clear()
-    engine = create_engine(f"sqlite:///{db}")
+    # Alembic applies DDL through a separate connection. Do not reuse a
+    # SQLite connection with a cached EXPLAIN statement from before the DDL.
+    engine = create_engine(f"sqlite:///{db}", poolclass=NullPool)
     cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     cfg.set_main_option("sqlalchemy.url", async_url)
     query = """EXPLAIN QUERY PLAN SELECT * FROM tx_receipts
