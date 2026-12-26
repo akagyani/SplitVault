@@ -163,3 +163,51 @@ test("mobile layout, keyboard tabs and modal focus restoration", async ({ page }
   await expect(opener).toBeFocused();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 });
+
+test("capture reviewed local-demo screenshots", async ({ page }, testInfo) => {
+  test.skip(process.env.SPLITVAULT_CAPTURE_DEMO !== "1", "Opt-in sanitized evidence capture.");
+  test.setTimeout(120_000);
+  const clearNotifications = async () => {
+    const dismiss = page.getByRole("button", { name: "Dismiss notification" });
+    // Notifications are ephemeral; avoid overlaying controls in evidence captures.
+    for (let remaining = 8; remaining > 0 && await dismiss.count() > 0; remaining--) {
+      await dismiss.first().click({ timeout: 2000 }).catch(() => undefined);
+    }
+    await expect(dismiss).toHaveCount(0, { timeout: 15000 });
+  };
+  const top = async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Try the interactive demo" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("landing-desktop.png"), fullPage: true, animations: "disabled" });
+
+  await fundWallet(page);
+  await clearNotifications();
+  const card = await createPool(page, "Shared dinner demo", "4");
+  await clearNotifications();
+  await card.getByRole("button", { name: "Pay My Share" }).click();
+  await page.getByRole("dialog", { name: "Pay your share" }).getByRole("button", { name: "Pay $5.00", exact: true }).click();
+  await expect(card.getByText("1 of 4 paid")).toBeVisible();
+  await expect(balance(page)).toHaveText("$95.00 USDC");
+  await clearNotifications();
+  await top();
+  await page.screenshot({ path: testInfo.outputPath("group-pool-desktop.png"), fullPage: true, animations: "disabled" });
+
+  await page.getByRole("tab", { name: "Reversible send" }).click();
+  const panel = activePanel(page);
+  await panel.getByRole("button", { name: "Demo Friend" }).click();
+  await panel.getByLabel("Amount", { exact: true }).fill("10");
+  await panel.getByLabel("Note (optional)").fill("Undo demo");
+  await panel.getByRole("button", { name: "Send $10.00", exact: true }).click();
+  const row = panel.getByRole("listitem").filter({ hasText: "Undo demo" });
+  await clearNotifications();
+  await row.getByRole("button", { name: "Undo & Reclaim Funds" }).click();
+  await expect(row.getByText("Undone", { exact: true })).toBeVisible();
+  await clearNotifications();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await top();
+  await page.screenshot({ path: testInfo.outputPath("undo-mobile.png"), fullPage: true, animations: "disabled" });
+});

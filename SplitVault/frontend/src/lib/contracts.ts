@@ -1,5 +1,6 @@
 import { getAddress, isAddress, type Address, type Hex } from "viem";
 import { baseSepolia } from "viem/chains";
+import { isDemoOnly } from "./demoMode";
 
 export { baseSepolia };
 export { demoUsdcAbi, groupPoolEscrowAbi, recurringAllowanceAbi, reversibleTransferAbi } from "../abi";
@@ -68,8 +69,8 @@ export const MISSING_CONFIG: string[] = [
 ];
 
 export const IS_PRIVY_CONFIGURED = Boolean(PRIVY_APP_ID);
-/** True when the Privy app id or any contract address is missing. */
-export const IS_DEMO_MODE = !PRIVY_APP_ID || CONTRACTS === null;
+/** True for a dedicated simulation build or when live configuration is incomplete. */
+export const IS_DEMO_MODE = isDemoOnly() || !PRIVY_APP_ID || CONTRACTS === null;
 
 /* -------------------------------------------------------------------------- */
 /*                              Money formatting                              */

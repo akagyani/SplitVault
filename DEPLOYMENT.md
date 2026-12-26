@@ -1,5 +1,9 @@
 # SplitVault Backend — Deployment Guide
 
+## 0. Credential-free demo preview (recommended first)
+
+Use the [dedicated simulation preview guide](docs/DEMO_DEPLOYMENT.md) for a separate, access-restricted frontend with live merchant actions disabled. It requires no backend, database, RPC or Privy credentials. The sections below describe actual testnet infrastructure for a reviewed, separately approved trial; do not use them to launch the simulation.
+
 ## 1. Prerequisites
 - Supabase PostgreSQL 15+ (`DATABASE_URL` pooler `:6543` + `DATABASE_DIRECT_URL` session pooler `:5432`)
 - Base Sepolia RPC URL (`CHAIN_ID=84532`)

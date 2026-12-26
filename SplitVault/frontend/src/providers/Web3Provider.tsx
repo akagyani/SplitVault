@@ -6,20 +6,21 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { SplitVaultContext, useVaultController } from "../hooks/useSplitVault";
 import { CONTRACTS, MISSING_CONFIG, PRIVY_APP_ID } from "../lib/contracts";
 import { DemoEngine } from "../lib/demoEngine";
+import { isDemoOnly } from "../lib/demoMode";
 import type { SplitVaultApi, VaultSession } from "../lib/types";
 
 /**
  * Mount once, high in the tree. It picks a mode at startup:
  *
- * - **Live**: Privy auth (email + Google, embedded wallet) and a gasless smart wallet on Base
- *   Sepolia, backed by the deployed contracts. Loaded lazily, so none of it is shipped in Demo Mode.
- * - **Demo**: used when `NEXT_PUBLIC_PRIVY_APP_ID` or any contract address is unset. Same hook API,
+ * - **Live**: Privy auth (email + Google, embedded wallet) and a configured smart wallet on Base
+ *   Sepolia, backed by the deployed contracts. Loaded lazily and not mounted in Demo Mode.
+ * - **Demo**: explicitly forced in a demo-only build, or when the live configuration is incomplete. Same hook API,
  *   simulated state, so the UI can be previewed before any keys are pasted.
  */
 const LiveWeb3Provider = dynamic(() => import("./LiveWeb3Provider").then((module) => module.LiveWeb3Provider));
 
 export function Web3Provider({ children }: { children: ReactNode }) {
-  if (!PRIVY_APP_ID || !CONTRACTS) return <DemoBridge>{children}</DemoBridge>;
+  if (isDemoOnly() || !PRIVY_APP_ID || !CONTRACTS) return <DemoBridge>{children}</DemoBridge>;
 
   return (
     <LiveWeb3Provider appId={PRIVY_APP_ID} addresses={CONTRACTS}>
@@ -32,7 +33,9 @@ export function Web3Provider({ children }: { children: ReactNode }) {
 /*                                 Demo bridge                                */
 /* -------------------------------------------------------------------------- */
 
-const DEMO_NOTICE = `Demo Mode: everything here is simulated and nothing touches a network. To go live, set ${MISSING_CONFIG.join(", ")} in frontend/.env.local.`;
+const DEMO_NOTICE = isDemoOnly()
+  ? "Demo-only build: all payments are simulated. Live wallet and merchant actions are disabled."
+  : `Demo Mode: payments are simulated and do not reach the blockchain. To go live, set ${MISSING_CONFIG.join(", ")} in frontend/.env.local.`;
 
 function DemoBridge({ children }: { children: ReactNode }) {
   const [engine] = useState(() => new DemoEngine());

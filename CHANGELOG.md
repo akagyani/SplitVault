@@ -5,6 +5,7 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 ## Unreleased
 
 ### Added
+- Explicit demo-only frontend build, rejected live configuration, disabled merchant adapter, preview verifier and opt-in screenshot capture.
 - Local simulation walkthrough, contributor starter-task backlog, maintainer growth plan and branded social preview (not an actual UI screenshot).
 - Isolated Docker/PostgreSQL smoke tests, structured request logs and API admission controls.
 - Merchant reservation/reconciliation safeguards and atomic indexer batches with scoped testnet recovery.
