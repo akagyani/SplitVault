@@ -16,6 +16,9 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 - Security disclosure policy, contribution guide, code of conduct and project templates.
 
 ### Changed
+- Sensitive API mutations refresh verified wallets; read caching and unknown-key refresh are bounded.
+- Transaction-hash checks refuse unconfigured contract sets; demo merchant signing and broadcast are explicitly limited to Base Sepolia (84532).
+- Added the testnet readiness review with unclosed release gates and verified CI evidence.
 - Authenticated read routes skip an unused post-commit identity reload while preserving wallet synchronization.
 - Merchant demo requests now require a verified Privy session and subscription ownership.
 - Live merchant signing is handled by the authenticated FastAPI service; standalone frontend live signing is disabled.

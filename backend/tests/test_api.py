@@ -40,7 +40,7 @@ async def api_client(db_session: AsyncSession, test_settings: Settings) -> Async
         wallets=(("0x2222222222222222222222222222222222222222", "smart_wallet"),),
     )
 
-    async def authenticate(token: str) -> AuthenticatedIdentity:
+    async def authenticate(token: str, *, force_wallet_refresh: bool = False) -> AuthenticatedIdentity:
         if token == "valid.jwt.token":
             return identity
         if token == "other.jwt.token":

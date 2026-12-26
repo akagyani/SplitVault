@@ -7,6 +7,9 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+BASE_SEPOLIA_CHAIN_ID = 84532
+
+
 class Settings(BaseSettings):
     """Typed runtime settings loaded from environment variables."""
 
@@ -29,7 +32,7 @@ class Settings(BaseSettings):
     database_direct_url: str | None = None
 
     # Base Sepolia
-    chain_id: int = 84532
+    chain_id: int = BASE_SEPOLIA_CHAIN_ID
     base_sepolia_rpc_url: str = "https://sepolia.base.org"
     base_sepolia_rpc_fallback_url: str | None = None
     # Indexer settings

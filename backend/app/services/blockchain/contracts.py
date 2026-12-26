@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import BASE_SEPOLIA_CHAIN_ID, Settings, get_settings
 from app.core.exceptions import AppError, ServiceUnavailableError
 from app.core.security import normalize_address
 from app.services.blockchain.provider import BlockchainProviderService
@@ -201,10 +201,6 @@ class ContractReadService:
 
     async def verify_splitvault_transaction(self, tx_hash: str) -> bool:
         """Confirm a tx hash is mined with status=1 and touched a configured SplitVault contract."""
-        receipt = await self.get_transaction_receipt(tx_hash)
-        if not receipt or int(receipt.get("status", 0)) != 1:
-            return False
-
         known = {
             addr
             for addr in (
@@ -215,8 +211,13 @@ class ContractReadService:
             )
             if addr
         }
+        # Without a configured contract we cannot verify that this is a
+        # SplitVault transaction. Never accept an arbitrary successful hash.
         if not known:
-            return True
+            return False
+        receipt = await self.get_transaction_receipt(tx_hash)
+        if not receipt or int(receipt.get("status", 0)) != 1:
+            return False
         log_addrs = {normalize_address(log["address"]) for log in receipt.get("logs", []) if log.get("address")}
         return bool(known & log_addrs)
 
@@ -263,6 +264,10 @@ class ContractReadService:
         self, mandate_id: int, amount: int, private_key: str
     ) -> SignedMerchantCharge:
         """Read/simulate and sign locally; never broadcast inside a retryable read."""
+        if self._settings.chain_id != BASE_SEPOLIA_CHAIN_ID:
+            raise ServiceUnavailableError(
+                "Demo merchant signing is restricted to Base Sepolia.", code="unsupported-demo-chain",
+            )
         account_cls = _load_eth_account()
         account = account_cls.from_key(private_key)
         logic_error_cls = _load_contract_logic_error()
@@ -291,6 +296,10 @@ class ContractReadService:
 
     async def broadcast_merchant_charge(self, signed: SignedMerchantCharge) -> None:
         """Retry only identical signed bytes, never allocate another nonce."""
+        if self._settings.chain_id != BASE_SEPOLIA_CHAIN_ID:
+            raise ServiceUnavailableError(
+                "Demo merchant signing is restricted to Base Sepolia.", code="unsupported-demo-chain",
+            )
         async def _call(w3: AsyncWeb3) -> None:
             returned_hash = await w3.eth.send_raw_transaction(signed.raw_transaction)
             if "0x" + bytes(returned_hash).hex() != signed.tx_hash:

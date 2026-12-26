@@ -4,7 +4,7 @@ from decimal import Decimal
 import time
 from typing import Any
 
-from app.core.config import Settings, get_settings
+from app.core.config import BASE_SEPOLIA_CHAIN_ID, Settings, get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, RateLimitError, ServiceUnavailableError
 from app.core.logging import get_logger
 from app.core.security import hash_request_payload, normalize_address
@@ -52,6 +52,10 @@ class MerchantPaymentService:
         now_unix: int | None = None,
     ) -> tuple[int, dict[str, str]]:
         """Execute a merchant charge and return `(status_code, response_body)`."""
+        if self._settings.chain_id != BASE_SEPOLIA_CHAIN_ID:
+            raise ServiceUnavailableError(
+                "Demo merchant signing is restricted to Base Sepolia.", code="unsupported-demo-chain",
+            )
         if not verified_wallets:
             raise ForbiddenError("A verified wallet is required for demo charges.")
 
