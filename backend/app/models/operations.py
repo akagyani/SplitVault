@@ -30,7 +30,7 @@ def _utcnow() -> datetime:
 class TxReceipt(Base):
     __tablename__ = "tx_receipts"
     __table_args__ = (
-        Index("idx_receipts_wallet_at", "wallet_address", "at_unix"),
+        Index("idx_receipts_wallet_order", "wallet_address", "at_unix", "created_at", "id"),
         UniqueConstraint("wallet_address", "kind", "ref_id", "event", "tx_hash", name="uq_receipt_dedup"),
     )
 

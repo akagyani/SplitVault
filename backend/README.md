@@ -130,3 +130,12 @@ A crash just before broadcast can require manual reconciliation. Automated
 recovery, finality/reorg handling, fully transactional receipt/idempotency
 finalization and real PostgreSQL concurrency verification remain outstanding.
 Do not use with real funds.
+
+
+## Database read performance
+
+Apply migrations through `0004_receipt_history_index` before measuring
+receipt-history performance. See the [database read performance guide](OPERATIONS.md#database-read-performance)
+for migration precautions, query-count regression tests and a PostgreSQL
+query-plan measurement method. SQLite results are local checks, not
+production PostgreSQL latency estimates.

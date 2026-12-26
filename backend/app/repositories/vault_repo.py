@@ -46,14 +46,19 @@ class VaultRepository:
         if pools and wallet_addresses:
             pool_ids = [p.id for p in pools]
             normalized = [normalize_address(w) for w in wallet_addresses]
-            c_stmt = select(PoolContribution).where(
+            c_stmt = select(PoolContribution.pool_id, PoolContribution.amount).where(
                 and_(
                     PoolContribution.pool_id.in_(pool_ids),
                     PoolContribution.contributor_address.in_(normalized),
                 )
             )
-            for row in (await self.session.execute(c_stmt)).scalars().all():
-                contributions[row.pool_id] = contributions.get(row.pool_id, Decimal(0)) + row.amount
+            # The database stores integer base units (Numeric(78, 0)).
+            # Sum with Python integers to avoid Decimal context rounding at
+            # uint256 scale and avoid materializing unused ORM columns.
+            totals: dict[int, int] = {}
+            for pool_id, amount in await self.session.execute(c_stmt):
+                totals[pool_id] = totals.get(pool_id, 0) + int(amount)
+            contributions = {pool_id: Decimal(amount) for pool_id, amount in totals.items()}
         return pools, contributions
 
     async def get_pool(self, pool_id: int) -> Pool | None:
@@ -149,7 +154,7 @@ class VaultRepository:
         stmt = (
             select(TxReceipt)
             .where(TxReceipt.wallet_address.in_(addrs))
-            .order_by(desc(TxReceipt.at_unix), desc(TxReceipt.created_at))
+            .order_by(desc(TxReceipt.at_unix), desc(TxReceipt.created_at), desc(TxReceipt.id))
             .limit(limit)
         )
         return list((await self.session.execute(stmt)).scalars().all())

@@ -130,6 +130,78 @@ limits. Restrict diagnostic/probe access at the network layer. Monitor 429
 rates and readiness alongside legitimate traffic and avoid logging sensitive
 request content.
 
+## Database read performance
+
+Wallet synchronization loads a single user's existing wallets with one joined
+query and looks up missing verified addresses in batches of at most 500.
+It preserves the original ownership reassignment rules and primary-wallet
+ordering; it does not change authentication, JWT verification, or wallet
+ownership resolution. Pool history retrieves only contribution pool IDs and
+amounts for the requested page and verified wallets. The application sums
+integer token base units before converting the result to Decimal; PostgreSQL
+NUMERIC retains exact integer values. SQLite is for local development/tests
+and is not an exact uint256 storage engine.
+
+Receipt history orders by `at_unix DESC, created_at DESC, id DESC` to break
+timestamp ties deterministically. Migration `0004_receipt_history_index`
+replaces the narrower receipt index with
+`idx_receipts_wallet_order (wallet_address, at_unix, created_at, id)`.
+A single-wallet lookup can read its index range backwards rather than
+sorting tied timestamps. Multiple-wallet lookups may still require a sort;
+no index or latency improvement is assumed for every query. The larger
+index adds storage and write-maintenance cost.
+
+**Migration:** follow the existing database backup, migration and
+reservation-safety guidance. Stop API/indexer writers before running
+`alembic upgrade head` against the intended development/testnet database.
+This migration uses ordinary index DDL (not concurrent index builds) and may
+block queries or writes; use a maintenance window for a large receipts
+table. The downgrade to revision `0003_merchant_signer_safety` restores the
+original receipt index without deleting rows. Do not downgrade through the
+signer-safety migration without reconciling unresolved payments.
+
+### Measuring database reads
+
+From `backend/`, run the reproducible local regression checks:
+
+```bash
+python -m pytest -q tests/test_database_efficiency.py
+```
+
+The tests count SQL SELECT statements on isolated SQLite data, check wallet
+reassignment and receipt ordering, verify exact Decimal-row aggregation, and
+exercise migration upgrade/downgrade on a seeded database. A local comparison
+against the previous implementation measured:
+
+| Wallets | First synchronization: before / after | Repeat synchronization: before / after |
+| ---: | ---: | ---: |
+| 1 | 4 / 3 | 4 / 2 |
+| 12 | 15 / 3 | 4 / 2 |
+| 505 | 508 / 4 | 4 / 2 |
+
+These are SELECT statement counts, not total writes, query latency, throughput
+or production PostgreSQL measurements. On the test database with 500 receipt
+rows, SQLite used a temporary sort before the migration; afterward it used
+the wallet-order index without a temporary sort for the single-wallet query.
+
+For a representative **non-production PostgreSQL** dataset, run
+`EXPLAIN (ANALYZE, BUFFERS)` for the receipt history query before and after
+migration (substitute a wallet present in test data):
+
+```sql
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT * FROM tx_receipts
+WHERE wallet_address = '0x0000000000000000000000000000000000000001'
+ORDER BY at_unix DESC, created_at DESC, id DESC
+LIMIT 100;
+```
+
+Repeat for multiple wallets and realistic receipt distributions; record the
+chosen plan, rows, buffer reads, elapsed time, and index size/write cost.
+Use the same fixture and measurement conditions; do not treat a small
+SQLite fixture as a PostgreSQL performance estimate. Never log actual
+customer wallet ownership, credentials or query parameters to public logs.
+
 ## Indexer Worker (`app/workers/indexer.py`)
 - Monitors `DemoUSDC`, `GroupPoolEscrow`, `ReversibleTransfer`, and `RecurringAllowance`.
 - Uses `INDEXER_CONFIRMATIONS=2` behind chain head and verifies `cursor.last_block_hash` every tick.
