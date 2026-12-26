@@ -69,6 +69,10 @@ for diagnostics and log privacy limitations. Configurable
 [API admission controls](backend/OPERATIONS.md#api-admission-control-and-request-limits)
 bound per-process request rates and body size/time before authentication or
 blockchain work; public deployments still need gateway-level protection.
+The blockchain indexer commits each contract batch atomically and pauses
+advancement on checkpoint divergence; see the
+[indexer recovery runbook](backend/OPERATIONS.md#checkpoint-mismatch-or-incomplete-legacy-history)
+for explicit testnet recovery and limitations.
 
 ### Browser end-to-end tests
 

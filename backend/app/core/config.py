@@ -35,11 +35,12 @@ class Settings(BaseSettings):
     # Indexer settings
     enable_embedded_indexer: bool = False
     rpc_timeout_seconds: float = 10.0
-    indexer_start_block: int = 0
-    indexer_confirmations: int = 2
+    indexer_start_block: int = Field(default=0, ge=0)
+    indexer_confirmations: int = Field(default=2, ge=0)
+    # Legacy environment compatibility; unsafe blind rollback is no longer used.
     indexer_reorg_lookback: int = 12
-    indexer_batch_blocks: int = 2000
-    indexer_poll_seconds: float = 4.0
+    indexer_batch_blocks: int = Field(default=2000, ge=1)
+    indexer_poll_seconds: float = Field(default=4.0, gt=0)
 
     # Deployed contract addresses (never hardcoded)
     demo_usdc_address: str | None = None

@@ -1,10 +1,11 @@
 """Repository for indexed pools, transfers, mandates, receipts, and operational tables."""
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, case, desc, or_, select
+from sqlalchemy import and_, case, desc, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +28,38 @@ class VaultRepository:
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+        self._indexing = False
+
+    @asynccontextmanager
+    async def indexer_transaction(self):
+        """Own one contract batch: ledger, projections and checkpoint commit together.
+
+        PostgreSQL serializes indexing/reset transactions across processes.
+        SQLite is supported for a single local/test worker only.
+        """
+        if self._indexing or self.session.new or self.session.dirty or self.session.deleted:
+            raise RuntimeError("Indexer requires an exclusive clean repository session.")
+        self._indexing = True
+        try:
+            if self.session.get_bind().dialect.name == "postgresql":
+                locked = (await self.session.execute(
+                    text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": 0x53504C4954564155}
+                )).scalar_one()
+                if not locked:
+                    raise RuntimeError("Another indexer transaction is active.")
+            yield
+            await self.session.commit()
+        except BaseException:
+            await self.session.rollback()
+            raise
+        finally:
+            self._indexing = False
+
+    async def _finish_index_write(self) -> None:
+        if self._indexing:
+            await self.session.flush()
+        else:
+            await self.session.commit()
 
     # ------------------------------------------------------------------ Pools
 
@@ -66,12 +99,12 @@ class VaultRepository:
 
     async def upsert_pool(self, pool: Pool) -> Pool:
         merged = await self.session.merge(pool)
-        await self.session.commit()
+        await self._finish_index_write()
         return merged
 
     async def upsert_contribution(self, contrib: PoolContribution) -> PoolContribution:
         merged = await self.session.merge(contrib)
-        await self.session.commit()
+        await self._finish_index_write()
         return merged
 
     # -------------------------------------------------------------- Transfers
@@ -105,7 +138,7 @@ class VaultRepository:
 
     async def upsert_transfer(self, transfer: Transfer) -> Transfer:
         merged = await self.session.merge(transfer)
-        await self.session.commit()
+        await self._finish_index_write()
         return merged
 
     # --------------------------------------------------------------- Mandates
@@ -135,15 +168,14 @@ class VaultRepository:
 
     async def upsert_mandate(self, mandate: Mandate) -> Mandate:
         merged = await self.session.merge(mandate)
-        await self.session.commit()
+        await self._finish_index_write()
         return merged
 
     async def record_mandate_charge(self, charge: MandateCharge) -> None:
+        # A conflicting charge is not safe to ignore: the enclosing
+        # indexer batch must roll back rather than advance past lost data.
         self.session.add(charge)
-        try:
-            await self.session.commit()
-        except IntegrityError:
-            await self.session.rollback()
+        await self._finish_index_write()
 
     # --------------------------------------------------------------- Receipts
 
@@ -189,30 +221,33 @@ class VaultRepository:
 
     async def upsert_cursor(self, cursor: IndexerCursor) -> None:
         await self.session.merge(cursor)
-        await self.session.commit()
+        await self._finish_index_write()
 
     async def record_indexed_event(self, event: IndexedEvent) -> bool:
-        """Persist event if unseen; returns False if duplicate."""
-        self.session.add(event)
-        try:
-            await self.session.commit()
-            return True
-        except IntegrityError:
-            await self.session.rollback()
-            return False
+        """Insert a ledger row without rolling back other work on duplicates."""
+        stmt = self._insert(IndexedEvent).values(
+            chain_id=event.chain_id,
+            contract_address=event.contract_address,
+            event_name=event.event_name,
+            block_number=event.block_number,
+            block_hash=event.block_hash,
+            tx_hash=event.tx_hash,
+            log_index=event.log_index,
+            args_json=event.args_json,
+        ).on_conflict_do_nothing(
+            index_elements=[IndexedEvent.chain_id, IndexedEvent.tx_hash, IndexedEvent.log_index],
+        ).returning(IndexedEvent.id)
+        inserted = (await self.session.execute(stmt)).scalar_one_or_none() is not None
+        await self._finish_index_write()
+        return inserted
 
-    async def delete_events_after_block(self, contract_address: str, block_number: int) -> None:
-        """Remove indexed events above `block_number` during reorg rollback."""
-        from sqlalchemy import delete
-
-        stmt = delete(IndexedEvent).where(
-            and_(
-                IndexedEvent.contract_address == normalize_address(contract_address),
-                IndexedEvent.block_number > block_number,
-            )
-        )
-        await self.session.execute(stmt)
-        await self.session.commit()
+    async def has_uncheckpointed_events(self, contract_address: str, last_block: int) -> bool:
+        """Legacy partial writes above the checkpoint must not be skipped."""
+        stmt = select(IndexedEvent.id).where(
+            IndexedEvent.contract_address == normalize_address(contract_address),
+            IndexedEvent.block_number > last_block,
+        ).limit(1)
+        return (await self.session.execute(stmt)).scalar_one_or_none() is not None
 
     async def has_inflight_merchant_job(self, mandate_id: int) -> bool:
         """An unsettled payment does not expire based on its age."""
