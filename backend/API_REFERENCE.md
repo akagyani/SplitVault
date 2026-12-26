@@ -29,6 +29,6 @@ See [API admission limits](OPERATIONS.md#api-admission-control-and-request-limit
 | `GET` | `/api/v1/pools` | Optional Privy JWT | Paginated `GroupPoolEscrow` pools + `myContribution` |
 | `GET` | `/api/v1/transfers` | Privy JWT (`Bearer`) | Paginated `ReversibleTransfer` records for verified user wallets |
 | `GET` | `/api/v1/mandates` | Privy JWT (`Bearer`) | Paginated `RecurringAllowance` mandates for verified user wallets |
-| `GET` | `/api/v1/receipts` | Privy JWT (`Bearer`) | Persisted cross-device receipts |
+| `GET` | `/api/v1/receipts` | Privy JWT (`Bearer`) | Persisted cross-device receipts, newest first (timestamp, creation time, ID) |
 | `POST` | `/api/v1/receipts` | Privy JWT (`Bearer`) | Verifies `tx_hash` on Base Sepolia and persists deduplicated receipt |
 | `POST` | `/api/v1/merchant/charge` | Privy JWT **or** `X-Internal-Service-Key` | Executes `RecurringAllowance.executeCharge` with `Idempotency-Key` & rate limits |
