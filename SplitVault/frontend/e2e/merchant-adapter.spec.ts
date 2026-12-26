@@ -9,10 +9,13 @@ const AUTH = { Authorization: "Bearer test-only-token" };
 async function withUpstream(
   mock: typeof fetch,
   run: () => Promise<void>,
+  demoOnly = false,
 ) {
   const originalFetch = globalThis.fetch;
   const originalUrl = process.env.FASTAPI_INTERNAL_URL;
   const originalKey = process.env.INTERNAL_SERVICE_KEY;
+  const originalMode = process.env.NEXT_PUBLIC_SPLITVAULT_DEMO_ONLY;
+  process.env.NEXT_PUBLIC_SPLITVAULT_DEMO_ONLY = demoOnly ? "1" : "0";
   process.env.FASTAPI_INTERNAL_URL = "http://127.0.0.1:1";
   process.env.INTERNAL_SERVICE_KEY = "test-only-service-key";
   globalThis.fetch = mock;
@@ -20,6 +23,8 @@ async function withUpstream(
     await run();
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalMode === undefined) delete process.env.NEXT_PUBLIC_SPLITVAULT_DEMO_ONLY;
+    else process.env.NEXT_PUBLIC_SPLITVAULT_DEMO_ONLY = originalMode;
     if (originalUrl === undefined) delete process.env.FASTAPI_INTERNAL_URL;
     else process.env.FASTAPI_INTERNAL_URL = originalUrl;
     if (originalKey === undefined) delete process.env.INTERNAL_SERVICE_KEY;
@@ -109,4 +114,20 @@ test("bounded body reader times out on a stalled stream", async () => {
   await expect(readLimitedBody(streamedRequest(stream), 1024, 20)).rejects.toMatchObject({
     status: 408, code: "request-timeout",
   });
+});
+
+test("demo-only merchant route rejects before body handling or upstream calls", async () => {
+  let calls = 0;
+  await withUpstream(async () => {
+    calls++;
+    throw new Error("Upstream must not be called in demo-only mode");
+  }, async () => {
+    const response = await POST(new Request(ENDPOINT, {
+      method: "POST", headers: { ...AUTH, "Content-Length": "17000" }, body: "x",
+    }));
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("demo-only");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(calls).toBe(0);
+  }, true);
 });

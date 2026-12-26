@@ -147,6 +147,10 @@ flowchart LR
 | [`backend/`](backend/) | FastAPI service, persistence and indexer |
 | [`SplitVault/README.md`](SplitVault/README.md) | Extended deployment instructions |
 
+## Dedicated simulation preview
+
+See the [local verification record and actual desktop/mobile screenshots](docs/DEMO_VERIFICATION.md). For a separately hosted or local simulation-only build, follow the [demo deployment and verification guide](docs/DEMO_DEPLOYMENT.md). Set the explicit build-time flag, omit live configuration and verify that the live merchant route is disabled. No backend or credentials are required; no public hosted demo is claimed.
+
 ## Live testnet configuration
 
 For live Base Sepolia merchant simulation, configure the frontend's FastAPI adapter, the backend's Privy authentication and disposable demo merchant signer as described in the [deployment guide](SplitVault/README.md). A standalone frontend does not sign live merchant charges.

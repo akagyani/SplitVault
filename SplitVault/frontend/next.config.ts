@@ -1,6 +1,9 @@
 import path from "node:path";
 
 import type { NextConfig } from "next";
+import { assertDemoOnlyConfiguration } from "./src/lib/demoMode";
+
+assertDemoOnlyConfiguration(process.env);
 
 const nextConfig: NextConfig = {
   // Pin the project root to this folder. Without it, Next.js can pick up a stray package-lock.json

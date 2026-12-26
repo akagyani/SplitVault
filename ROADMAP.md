@@ -27,7 +27,8 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [x] Add Docker smoke checks, performance benchmark, and versioned candidate tooling.
 - [ ] Verify manual release candidate and live testnet deployment.
 - [x] Document a reproducible local simulation walkthrough based on browser regression tests.
-- [ ] Capture, review and publish sanitized screenshots from the current build.
+- [x] Capture and review sanitized screenshots from the local demo build; document source and limitations.
+- [ ] Verify mobile toast placement and dismissal during action sequences.
 - [ ] Agree on repository-wide licensing and existing contributor permissions.
 
 ## Later: testnet adoption
@@ -37,6 +38,7 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [ ] Improve transaction status messaging and receipt export.
 - [ ] Document deployment addresses and versioned testnet artifacts.
 - [x] Prepare consistent branding, repository discovery metadata and a contributor/community launch plan.
+- [x] Add a dedicated simulation build mode, disabled merchant route and verification guide.
 - [ ] Apply repository About/topics/social preview settings and verify a hosted demo.
 - [ ] Invite and review small community contributions after licensing is settled.
 - [ ] Publish a first versioned testnet release after the readiness gates pass.

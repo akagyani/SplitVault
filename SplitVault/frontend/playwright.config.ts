@@ -27,6 +27,7 @@ export default defineConfig({
     stderr: "pipe",
     env: {
       NEXT_TELEMETRY_DISABLED: "1",
+      NEXT_PUBLIC_SPLITVAULT_DEMO_ONLY: "1",
       // Explicit empty values override any developer-local .env configuration at build time.
       NEXT_PUBLIC_PRIVY_APP_ID: "",
       NEXT_PUBLIC_BASE_SEPOLIA_RPC_URL: "",
@@ -37,6 +38,7 @@ export default defineConfig({
       NEXT_PUBLIC_DEMO_MERCHANT_ADDRESS: "",
       FASTAPI_INTERNAL_URL: "",
       INTERNAL_SERVICE_KEY: "",
+      DEMO_MERCHANT_PRIVATE_KEY: "",
     },
   },
 });

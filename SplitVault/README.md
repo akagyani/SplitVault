@@ -1,5 +1,7 @@
 # SplitVault
 
+> For a credential-free frontend preview, follow the [dedicated simulation deployment guide](../docs/DEMO_DEPLOYMENT.md). The live settings below are for a separately reviewed Base Sepolia trial; no production funds or signing credentials are required for simulation.
+
 Split, recurring and group payments on **Base Sepolia** (chain id `84532`) — Code Relay 5.0, Web3 Track, Sub-Track 04.
 
 ```

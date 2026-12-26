@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isDemoOnly } from "@/lib/demoMode";
 import { readLimitedBody, RequestBodyError } from "@/lib/server/limitedBody";
 
 /** Authenticated adapter: all live demo signing and ownership checks belong to FastAPI. */
@@ -25,6 +26,11 @@ function reply(status: number, body: ChargeResponse, upstreamHeaders?: Headers) 
 }
 
 export async function POST(request: Request) {
+  // In a dedicated preview build, never authenticate, parse or forward a live charge.
+  // The public mode is fixed at build time; changing environment variables requires a rebuild.
+  if (isDemoOnly()) {
+    return reply(403, { error: "Live merchant charges are disabled in this demo.", code: "demo-only" });
+  }
   const auth = request.headers.get("authorization");
   if (!auth || !/^Bearer\s+\S+$/i.test(auth)) {
     return reply(401, { error: "Sign in to continue.", code: "unauthorized" });

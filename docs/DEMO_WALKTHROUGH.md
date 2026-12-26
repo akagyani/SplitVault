@@ -59,8 +59,10 @@ For automated checks, follow [browser end-to-end tests](../README.md#browser-end
 
 ## Screenshot and video capture checklist
 
+See the [local verification record](DEMO_VERIFICATION.md) for reviewed desktop and mobile captures with source and limitations.
+
 After running the current source, record a clean browser tab with the local-demo marker visible. Suggested shots: landing page, funded pool, refund, pending and undone transfer, active and revoked mandate, receipt details, mobile screen. Use fictional names and simulated addresses only. Inspect every image for visible tokens, emails, private keys, URLs with credentials, identifying account data and wallet details. Crop only after confirming no secrets are retained.
 
 Use the [brand asset](BRAND.md) as a promotional illustration; do not present it as an actual application screenshot. Publish the captures only after maintainer review, and link to their exact source SHA. Historical captures should not be reused as proof of current behavior.
 
-Live testnet evidence belongs in a separate deployment report with chain ID 84532, verified contract addresses, transaction status and reproducible configuration. See [testnet readiness](../PRODUCTION_READINESS.md).
+For a dedicated, credential-free preview build and optional screenshot capture, see [demo deployment](DEMO_DEPLOYMENT.md). Live testnet evidence belongs in a separate deployment report with chain ID 84532, verified contract addresses, transaction status and reproducible configuration. See [testnet readiness](../PRODUCTION_READINESS.md).
