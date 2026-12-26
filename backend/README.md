@@ -147,3 +147,17 @@ Checkpoint divergence is detected without destructive automatic rollback.
 See the [indexer recovery runbook](OPERATIONS.md#checkpoint-mismatch-or-incomplete-legacy-history)
 for the dry-run, testnet-only scoped reset and backfill procedure. Existing
 projections may be stale during recovery; confirmations are not finality.
+
+## Read API performance benchmark
+
+From the backend directory, run:
+
+```bash
+python -m benchmarks.read_api --rows 2000 --requests 300 --concurrency 1 8 16 --output benchmark-results.json
+```
+
+The benchmark uses an isolated synthetic SQLite dataset and exercises six
+real read routes with bounded concurrent requests. No real credentials,
+network server, external RPC or configured database are used. See the
+[benchmark runbook](OPERATIONS.md#backend-read-api-benchmarking) for metrics,
+CI artifacts, and measurement limitations.

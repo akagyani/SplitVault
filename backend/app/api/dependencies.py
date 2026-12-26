@@ -74,7 +74,7 @@ async def get_current_identity(
 
     identity = await auth_svc.authenticate(token)
 
-    await identity_repo.upsert_user_with_wallets(
+    await identity_repo.sync_user_with_wallets(
         identity.privy_did,
         identity.email,
         list(identity.wallets),
@@ -132,7 +132,7 @@ async def get_merchant_caller(
 
     identity = await auth_svc.authenticate(token)
 
-    await identity_repo.upsert_user_with_wallets(
+    await identity_repo.sync_user_with_wallets(
         identity.privy_did,
         identity.email,
         list(identity.wallets),

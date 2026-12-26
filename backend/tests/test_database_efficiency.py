@@ -204,3 +204,31 @@ def test_receipt_index_migration_preserves_rows_and_removes_single_wallet_sort(
     finally:
         engine.dispose()
         get_settings.cache_clear()
+
+
+async def test_sync_wallets_without_unused_orm_reload(db_session: AsyncSession) -> None:
+    repo = IdentityRepository(db_session)
+    did = "did:privy:sync-only"
+    await repo.upsert_user_with_wallets(did, None, [(wallet(1), "external")])
+    selects = []
+
+    def count_select(_conn, _cursor, statement, _parameters, _context, _executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            selects.append(statement)
+
+    engine = db_session.bind.sync_engine
+    event.listen(engine, "before_cursor_execute", count_select)
+    try:
+        await repo.sync_user_with_wallets(did, None, [(wallet(1), "external")])
+        assert len(selects) == 1
+        # A changed wallet set must still persist and commit.
+        selects.clear()
+        await repo.sync_user_with_wallets(did, "sync@example.test", [(wallet(2), "embedded_eoa"), (wallet(1), "external")])
+        assert len(selects) == 2
+        assert not db_session.in_transaction()
+    finally:
+        event.remove(engine, "before_cursor_execute", count_select)
+
+    refreshed = await repo.get_user_by_did(did)
+    assert refreshed.email == "sync@example.test"
+    assert {w.address: w.is_primary for w in refreshed.wallets} == {wallet(1): False, wallet(2): True}
