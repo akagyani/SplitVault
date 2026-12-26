@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">SplitVault — Split expenses. Stay in control.</title>
+  <desc id="desc">A branded illustration of group escrow, undoable transfers, and recurring spending limits. Local simulation and Base Sepolia testnet only.</desc>
+  <rect width="1280" height="640" fill="#0f2d28"/>
+  <path d="M 0 587 H 1280" stroke="#3d5a53" stroke-width="1"/>
+  <g transform="translate(65 57)">
+    <rect width="64" height="64" rx="18" fill="#0e7c66"/>
+    <path d="M30 16a16 16 0 0 0 0 32z" fill="#fff"/>
+    <path d="M34 16a16 16 0 0 1 0 32z" fill="#f5b82e"/>
+    <text x="83" y="46" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="42" font-weight="bold">SplitVault</text>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="64" y="229" fill="#ffffff" font-weight="bold" font-size="61" letter-spacing="-2">Split expenses.</text>
+    <text x="64" y="300" fill="#f5b82e" font-weight="bold" font-size="61" letter-spacing="-2">Stay in control.</text>
+    <text x="67" y="375" font-size="25" fill="#dff1ec">Explore programmable payments</text>
+    <text x="67" y="414" font-size="25" fill="#dff1ec">without using real money.</text>
+    <rect x="66" y="468" rx="23" width="207" height="47" fill="#dff1ec"/>
+    <circle cx="90" cy="491.5" r="5" fill="#0e7c66"/>
+    <text x="105" y="498" font-size="18" font-weight="bold" fill="#0f2d28">LOCAL DEMO</text>
+    <rect x="285" y="468" rx="23" width="281" height="47" fill="none" stroke="#b4c3bc" stroke-width="1.5"/>
+    <text x="306" y="498" font-size="18" font-weight="bold" fill="#dff1ec">BASE SEPOLIA TESTNET</text>
+  </g>
+  <g transform="translate(668 60)" font-family="DejaVu Sans, sans-serif">
+    <rect width="548" height="467" rx="28" fill="#e3eae6"/>
+    <g transform="translate(24 24)">
+      <rect width="500" height="130" rx="19" fill="white"/>
+      <rect x="22" y="24" width="80" height="80" rx="20" fill="#dff1ec"/>
+      <g transform="translate(38 40)" stroke="#0a6451" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="15" cy="13" r="8"/><circle cx="34" cy="13" r="8"/>
+        <path d="M2 39c0-10 5-13 13-13s13 3 13 13M32 26c9 0 14 4 14 13"/>
+      </g>
+      <text x="125" y="54" font-size="27" font-weight="bold" fill="#0f2d28">Group escrow</text>
+      <text x="125" y="88" font-size="20" fill="#3d5a53">Contribute. Settle or refund.</text>
+    </g>
+    <g transform="translate(24 169)">
+      <rect width="500" height="130" rx="19" fill="white"/>
+      <rect x="22" y="24" width="80" height="80" rx="20" fill="#fdf0c9"/>
+      <g transform="translate(40 42)" stroke="#6b4500" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9h24a15 15 0 0 1 0 30H13M4 9l10-9M4 9l10 10"/>
+      </g>
+      <text x="125" y="54" font-size="27" font-weight="bold" fill="#0f2d28">Undo window</text>
+      <text x="125" y="88" font-size="20" fill="#3d5a53">Cancel while still pending.</text>
+    </g>
+    <g transform="translate(24 314)">
+      <rect width="500" height="130" rx="19" fill="white"/>
+      <rect x="22" y="24" width="80" height="80" rx="20" fill="#fde7e4"/>
+      <g transform="translate(41 42)" stroke="#b42318" stroke-width="4" fill="none" stroke-linecap="round">
+        <path d="M22 0v25M10 8a20 20 0 1 0 24 0"/>
+      </g>
+      <text x="125" y="54" font-size="27" font-weight="bold" fill="#0f2d28">Spending caps</text>
+      <text x="125" y="88" font-size="20" fill="#3d5a53">Limit and revoke mandates.</text>
+    </g>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif" font-size="18" fill="#dff1ec">
+    <text x="66" y="619">Testnet research prototype • No real funds</text>
+    <text x="1214" y="619" text-anchor="end">github.com/akagyani/SplitVault</text>
+  </g>
+</svg>
