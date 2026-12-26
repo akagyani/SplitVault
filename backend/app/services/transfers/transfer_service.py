@@ -35,7 +35,14 @@ class TransferService:
         block_number = int(event["block_number"])
         transfer_id = int(args["transferId"])
 
+        addr = normalize_address(contract_address)
+        existing = await self._repo.session.get(Transfer, transfer_id)
+        if existing is not None and (existing.chain_id != self._chain_id or existing.contract_address != addr):
+            raise ValueError("Projection ID belongs to a different chain or contract.")
+
         if name == "TransferInitiated":
+            if existing is not None:
+                raise ValueError("Creation event conflicts with an existing projection.")
             await self._repo.upsert_transfer(
                 Transfer(
                     id=transfer_id,
@@ -54,9 +61,8 @@ class TransferService:
             )
             return
 
-        existing = await self._repo.session.get(Transfer, transfer_id)
         if existing is None:
-            return
+            raise ValueError("Transfer creation event is missing.")
 
         if name == "TransferCancelled":
             existing.status = 2
@@ -67,3 +73,5 @@ class TransferService:
             existing.finalized_early = bool(args.get("finalizedEarly", False))
             existing.resolved_tx_hash = tx_hash
             await self._repo.upsert_transfer(existing)
+        else:
+            raise ValueError("Unexpected projection event.")

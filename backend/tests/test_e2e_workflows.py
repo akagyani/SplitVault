@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from eth_account import Account
 import httpx
+import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +18,7 @@ from app.models.operations import IndexedEvent, IndexerCursor
 from app.models.vault import Mandate, Pool, PoolContribution, Transfer
 from app.repositories.vault_repo import VaultRepository
 from app.services.auth.privy_service import AuthenticatedIdentity
-from app.workers.indexer import index_once
+from app.workers.indexer import IndexerRecoveryRequired, index_once
 
 
 async def test_e2e_multi_user_pools_transfers_mandates_and_recovery(
@@ -234,15 +235,16 @@ async def test_e2e_multi_user_pools_transfers_mandates_and_recovery(
     m1 = await db_session.get(Mandate, 1)
     assert m1 is not None and m1.active is False and m1.total_charged == Decimal(15_000_000)
 
-    # Simulate indexer restart & cursor rollback recovery (reorg)
+    # Simulate a previously committed block hash changing (reorg).
     bad_hash = "0x" + "0" * 64
     cursor = await repo.get_cursor(test_settings.group_pool_address)
     assert cursor is not None
     cursor.last_block_hash = bad_hash
     await db_session.commit()
 
-    # Next tick detects hash mismatch, rolls back, and re-indexes without duplicating rows
-    await index_once(test_settings, contracts, repo=repo)
+    # The next tick fails closed without deleting prior ledger/projections.
+    with pytest.raises(IndexerRecoveryRequired, match="Checkpoint changed"):
+        await index_once(test_settings, contracts, repo=repo)
     all_events = (await db_session.execute(select(IndexedEvent))).scalars().all()
     assert len(all_events) == 13
 

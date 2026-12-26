@@ -231,6 +231,8 @@ class ContractReadService:
             contract = self._contract(w3, abi_name, contract_address)
             decoded: list[dict[str, Any]] = []
             for log in logs:
+                if log.get("removed") or normalize_address(log["address"]) != normalize_address(contract_address):
+                    raise ServiceUnavailableError("Unexpected event log.", code="indexer-invalid-log")
                 for event_abi in [item for item in self._abis[abi_name] if item.get("type") == "event"]:
                     try:
                         parsed = getattr(contract.events, event_abi["name"])().process_log(log)
@@ -247,6 +249,10 @@ class ContractReadService:
                         break
                     except Exception:
                         continue
+                else:
+                    # Silently skipping an unknown or malformed log would
+                    # permanently advance the cursor past that event.
+                    raise ServiceUnavailableError("Unable to decode contract event.", code="indexer-decode-error")
             return decoded
 
         return await self._provider.execute(_call)

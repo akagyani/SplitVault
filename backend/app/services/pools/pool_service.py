@@ -38,7 +38,14 @@ class PoolService:
         block_number = int(event["block_number"])
         pool_id = int(args["poolId"])
 
+        addr = normalize_address(contract_address)
+        existing = await self._repo.get_pool(pool_id)
+        if existing is not None and (existing.chain_id != self._chain_id or existing.contract_address != addr):
+            raise ValueError("Projection ID belongs to a different chain or contract.")
+
         if name == "PoolCreated":
+            if existing is not None:
+                raise ValueError("Creation event conflicts with an existing projection.")
             await self._repo.upsert_pool(
                 Pool(
                     id=pool_id,
@@ -61,9 +68,9 @@ class PoolService:
             )
             return
 
-        pool = await self._repo.get_pool(pool_id)
+        pool = existing
         if pool is None:
-            return
+            raise ValueError("Pool creation event is missing.")
 
         if name == "Contributed":
             contributor = normalize_address(args["contributor"])
@@ -105,3 +112,5 @@ class PoolService:
                     last_tx_hash=tx_hash,
                 )
             )
+        else:
+            raise ValueError("Unexpected projection event.")

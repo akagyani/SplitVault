@@ -126,8 +126,8 @@ reconciliation before any reservation may be released. See
 [OPERATIONS.md](./OPERATIONS.md).
 
 Raw signed transactions are intentionally not persisted in this step.
-A crash just before broadcast can require manual reconciliation. Automated
-recovery, finality/reorg handling, fully transactional receipt/idempotency
+A crash just before broadcast can require manual reconciliation. Automated merchant
+recovery, production finality/reorg compensation, fully transactional receipt/idempotency
 finalization and real PostgreSQL concurrency verification remain outstanding.
 Do not use with real funds.
 
@@ -139,3 +139,11 @@ receipt-history performance. See the [database read performance guide](OPERATION
 for migration precautions, query-count regression tests and a PostgreSQL
 query-plan measurement method. SQLite results are local checks, not
 production PostgreSQL latency estimates.
+
+## Blockchain indexer integrity
+
+Each contract batch commits events, projections and the checkpoint together.
+Checkpoint divergence is detected without destructive automatic rollback.
+See the [indexer recovery runbook](OPERATIONS.md#checkpoint-mismatch-or-incomplete-legacy-history)
+for the dry-run, testnet-only scoped reset and backfill procedure. Existing
+projections may be stale during recovery; confirmations are not finality.

@@ -34,7 +34,14 @@ class MandateService:
         block_number = int(event["block_number"])
         mandate_id = int(args["mandateId"])
 
+        addr = normalize_address(contract_address)
+        existing = await self._repo.session.get(Mandate, mandate_id)
+        if existing is not None and (existing.chain_id != self._chain_id or existing.contract_address != addr):
+            raise ValueError("Projection ID belongs to a different chain or contract.")
+
         if name == "MandateCreated":
+            if existing is not None:
+                raise ValueError("Creation event conflicts with an existing projection.")
             await self._repo.upsert_mandate(
                 Mandate(
                     id=mandate_id,
@@ -55,9 +62,8 @@ class MandateService:
             )
             return
 
-        existing = await self._repo.session.get(Mandate, mandate_id)
         if existing is None:
-            return
+            raise ValueError("Mandate creation event is missing.")
 
         if name == "MandateCharged":
             charged_at = int(args["chargedAt"])
@@ -82,3 +88,5 @@ class MandateService:
             existing.active = False
             existing.revoked_tx_hash = tx_hash
             await self._repo.upsert_mandate(existing)
+        else:
+            raise ValueError("Unexpected projection event.")

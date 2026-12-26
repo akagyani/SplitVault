@@ -203,10 +203,77 @@ SQLite fixture as a PostgreSQL performance estimate. Never log actual
 customer wallet ownership, credentials or query parameters to public logs.
 
 ## Indexer Worker (`app/workers/indexer.py`)
+
 - Monitors `DemoUSDC`, `GroupPoolEscrow`, `ReversibleTransfer`, and `RecurringAllowance`.
-- Uses `INDEXER_CONFIRMATIONS=2` behind chain head and verifies `cursor.last_block_hash` every tick.
-- Automatically rolls back `INDEXER_REORG_LOOKBACK=12` blocks on reorg and replays idempotently via `uq_indexed_event`.
-- Backfill from deployment block by setting `INDEXER_START_BLOCK` before first run.
+- Each contract batch commits event markers, derived state and its checkpoint
+  in one database transaction. Errors (including decoding or missing creation
+  events) roll back the batch; the worker retries with backoff.
+- Events are ordered by block and log index; exact duplicate RPC logs are
+  collapsed. Conflicting logs or changing block hashes prevent advancement.
+- PostgreSQL uses a transaction-scoped advisory lock across indexer/reset
+  processes. Use one worker with SQLite. RPC activity inside transactions
+  can lengthen lock duration; measure batch sizes and latency on testnet.
+- `INDEXER_CONFIRMATIONS=2` delays indexing behind the head; confirmations are
+  not a finality guarantee. The worker checks the stored checkpoint hash and
+  the batch block hashes, but cannot prove RPC log completeness.
+- Backfill from a verified block at or before deployment using
+  `INDEXER_START_BLOCK` before first run.
+
+### Checkpoint mismatch or incomplete legacy history
+
+A detected reorg or legacy ledger entry beyond the checkpoint now stops
+advancement instead of automatically deleting events. The old
+`INDEXER_REORG_LOOKBACK` setting is accepted for compatibility but unused.
+Existing derived rows can be stale until recovered; API readiness is not
+proof of index consistency. Inspect `indexer_reorg_detected`,
+`indexer_uncheckpointed_events`, and `indexer_tick_failed` logs. Check the
+canonical chain with a trusted RPC before taking action. A reorg during a
+batch is retried without committing that batch.
+
+The reset tool plans a scoped backfill, not a production reorg solution.
+For legacy databases, even a matching checkpoint does not prove the old
+non-atomic projector saved every row; verify projections or rebuild them
+from known-good deployment history before relying on the data.
+
+1. Stop API, merchant signing and all indexer processes. Keep the API offline
+   during recovery. Back up the intended database; test recovery on a copy.
+2. Verify the chain ID, selected contract address, and deployment/start block.
+   Ensure configuration points to the intended **non-production Base Sepolia**
+   database, with a start block at or before the first relevant event.
+3. Run the dry-run command from `backend/` using the configured environment.
+   Review the exact contract scope, row counts and unresolved merchant jobs.
+
+   ```bash
+   python -m app.workers.indexer_rebuild --contract GroupPoolEscrow
+   ```
+
+4. Reconcile all unresolved PENDING/SUBMITTED merchant jobs first. When
+   satisfied with the backup and plan, substitute the verified address and
+   start block into the following command (do not use the placeholder text):
+
+   ```bash
+   python -m app.workers.indexer_rebuild --contract GroupPoolEscrow --apply --expected-address VERIFIED_ADDRESS --expected-start-block VERIFIED_BLOCK
+   ```
+
+   This clears only the selected contract's derived tables, event ledger and
+   cursor in one transaction. It preserves users, wallets, receipts,
+   idempotency and merchant jobs. It refuses production settings, other
+   chains, mismatched requested scope and unresolved jobs. Verify the target
+   database independently: an environment label is not a database identity.
+5. Start the standalone indexer (API still stopped), check logs, all contract
+   checkpoints and reconstructed state against canonical testnet history.
+   For Compose use `docker compose --env-file .env.docker run --rm --no-deps indexer`
+   with the module command for steps 3–4, then start only the indexer service
+   for replay. Restore the API only after successful catch-up and
+   reconciliation of any retained receipts/merchant jobs. Retained records
+   are **not** automatically corrected for orphaned transactions.
+
+The existing charge projection uses a unique transaction hash, so multiple
+distinct charge logs in one transaction may require a schema change; the
+indexer now fails rather than silently losing a conflicting charge.
+Actual PostgreSQL contention, RPC consistency, production finality, and
+automatic compensation of orphaned payment records require further testing
+and design. Do not use this recovery process for real funds.
 
 ## Merchant Charge Lifecycle (`app/services/merchant/merchant_service.py`)
 
