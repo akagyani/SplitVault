@@ -1,0 +1,149 @@
+name: Backend Release Candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Testnet candidate version (e.g. v0.1.0-rc.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-release-candidate
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    name: Build and smoke-test backend candidate images
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SPLITVAULT_RELEASE: ${{ inputs.version }}
+      SOURCE_SHA: ${{ github.sha }}
+      COMPOSE_PROJECT_NAME: splitvault-release-ci
+
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.12
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+
+      - name: Validate candidate identifier and prepare isolated configuration
+        run: |
+          set -euo pipefail
+          python -m release_tools.bundle validate-version "$SPLITVAULT_RELEASE"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          umask 077
+          cp docker.env.example .env.release-ci
+          sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env.release-ci
+          # No real wallets, signers, Privy credentials or contract addresses are supplied.
+          docker pull postgres:16-alpine
+          postgres_image="$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:16-alpine)"
+          [[ "$postgres_image" =~ ^(docker\.io/library/)?postgres@sha256:[0-9a-f]{64}$ ]]
+          echo "SPLITVAULT_POSTGRES_IMAGE=$postgres_image" >> "$GITHUB_ENV"
+
+      - name: Build labeled API and indexer candidate images
+        run: |
+          set -euo pipefail
+          for role in api indexer; do
+            dockerfile=Dockerfile
+            if [ "$role" = indexer ]; then dockerfile=Dockerfile.indexer; fi
+            docker build --pull -f "$dockerfile" \
+              --label "org.opencontainers.image.version=$SPLITVAULT_RELEASE" \
+              --label "org.opencontainers.image.revision=$SOURCE_SHA" \
+              -t "splitvault-$role:$SPLITVAULT_RELEASE" .
+          done
+
+      - name: Start packaged images against an ephemeral migrated PostgreSQL database
+        run: |
+          set -euo pipefail
+          compose() { docker compose --env-file .env.release-ci -f docker-compose.yml -f docker-compose.release.yml "$@"; }
+          compose config --quiet
+          compose up --no-build -d api
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-max-time 90 --max-time 5 http://127.0.0.1:8000/api/v1/livez
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-max-time 90 --max-time 5 http://127.0.0.1:8000/api/v1/readyz
+          api_id="$(docker image inspect --format '{{.Id}}' "splitvault-api:$SPLITVAULT_RELEASE")"
+          test "$(docker inspect --format '{{.Image}}' "$(compose ps -q api)")" = "$api_id"
+          test "$(docker inspect --format '{{.Image}}' "$(compose ps -aq migrate)")" = "$api_id"
+          compose exec -T api python -c 'import os; assert os.getuid() != 0'
+          revision="$(compose exec -T db psql -U postgres -d splitvault -Atc 'SELECT version_num FROM alembic_version')"
+          expected="$(docker run --rm --entrypoint alembic "splitvault-api:$SPLITVAULT_RELEASE" heads | awk '{print $1}')"
+          test -n "$revision" && test "$revision" = "$expected"
+          [[ "$revision" =~ ^[a-zA-Z0-9_]{1,32}$ ]]
+          echo "MIGRATION_REVISION=$revision" >> "$GITHUB_ENV"
+
+      - name: Check worker image and shared database without live RPC
+        run: |
+          set -euo pipefail
+          compose() { docker compose --env-file .env.release-ci -f docker-compose.yml -f docker-compose.release.yml "$@"; }
+          compose run --rm --no-deps -T indexer python - <<'PY'
+          import asyncio
+          import os
+          from sqlalchemy import text
+          from app.core.config import get_settings
+          from app.db.session import dispose_engine, get_session_factory
+          from app.workers.indexer import configured_contracts, index_once
+
+          settings = get_settings()
+          assert os.getuid() != 0
+          assert not settings.demo_merchant_private_key
+          assert not settings.privy_app_secret
+          assert not settings.internal_service_key
+          assert not configured_contracts(settings)
+
+          async def check():
+              try:
+                  async with get_session_factory()() as session:
+                      assert await session.scalar(text("SELECT version_num FROM alembic_version"))
+                  # With no configured contracts, the real indexer returns before RPC.
+                  assert await index_once(settings, None) == {}
+              finally:
+                  await dispose_engine()
+
+          asyncio.run(check())
+          PY
+
+      - name: Export the tested images and verify the candidate bundle
+        run: |
+          set -euo pipefail
+          mkdir candidate
+          docker save "splitvault-api:$SPLITVAULT_RELEASE" "splitvault-indexer:$SPLITVAULT_RELEASE" | gzip -n > candidate/splitvault-backend-images.tar.gz
+          python -m release_tools.bundle create --directory candidate --version "$SPLITVAULT_RELEASE" \
+            --source "$SOURCE_SHA" --postgres-image "$SPLITVAULT_POSTGRES_IMAGE" \
+            --migration-revision "$MIGRATION_REVISION"
+          python -m release_tools.bundle verify --directory candidate --expected-version "$SPLITVAULT_RELEASE" \
+            --expected-source "$SOURCE_SHA"
+          gzip -t candidate/splitvault-backend-images.tar.gz
+          docker load --input candidate/splitvault-backend-images.tar.gz
+          python -m release_tools.bundle verify --directory candidate --expected-version "$SPLITVAULT_RELEASE" \
+            --expected-source "$SOURCE_SHA" --check-images
+
+      - name: Upload tested candidate artifacts (not a public release)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-candidate-${{ inputs.version }}-${{ github.run_id }}
+          path: |
+            backend/candidate/release-manifest.json
+            backend/candidate/splitvault-backend-images.tar.gz
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Cleanup ephemeral CI stack
+        if: always()
+        run: |
+          if [ -f .env.release-ci ] && [ -n "${SPLITVAULT_POSTGRES_IMAGE:-}" ]; then
+            docker compose --env-file .env.release-ci -f docker-compose.yml -f docker-compose.release.yml down --volumes --remove-orphans
+          fi
+          rm -f .env.release-ci

@@ -74,6 +74,22 @@ jobs:
           sed -i "s/^INTERNAL_SERVICE_KEY=.*/INTERNAL_SERVICE_KEY=ci-only-placeholder/" .env.docker
           docker compose --env-file .env.docker config --quiet
 
+      - name: Validate release Compose overlay without deploying
+        env:
+          SPLITVAULT_RELEASE: v0.0.0-rc.1
+          SPLITVAULT_POSTGRES_IMAGE: postgres@sha256:0000000000000000000000000000000000000000000000000000000000000000
+        run: |
+          docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.release.yml config --quiet
+          docker compose --env-file .env.docker -f docker-compose.yml -f docker-compose.release.yml config --format json | python -c '
+          import json, os, sys
+          services = json.load(sys.stdin)["services"]
+          version = os.environ["SPLITVAULT_RELEASE"]
+          assert services["db"]["image"] == os.environ["SPLITVAULT_POSTGRES_IMAGE"]
+          assert services["api"]["image"] == services["migrate"]["image"] == f"splitvault-api:{version}"
+          assert services["indexer"]["image"] == f"splitvault-indexer:{version}"
+          assert all(services[role]["pull_policy"] == "never" for role in ("db", "api", "migrate", "indexer"))
+          '
+
       - name: Build images and start PostgreSQL, migrations and API
         run: |
           docker compose --env-file .env.docker build api indexer
