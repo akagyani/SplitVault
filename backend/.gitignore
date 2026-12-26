@@ -33,3 +33,8 @@ htmlcov/
 
 # Generated local benchmark reports
 benchmark-results*.json
+
+# Local release candidates (never commit container image archives)
+candidate/
+splitvault-backend-images.tar.gz
+release-manifest.json

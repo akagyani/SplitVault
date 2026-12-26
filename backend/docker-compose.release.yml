@@ -1,0 +1,15 @@
+# Overlay for already-loaded, verified candidate images. Always use --no-build
+# with docker compose up, and never substitute this for production hardening.
+services:
+  db:
+    image: ${SPLITVAULT_POSTGRES_IMAGE:?Set tested PostgreSQL digest from release-manifest.json}
+    pull_policy: never
+  migrate:
+    image: splitvault-api:${SPLITVAULT_RELEASE:?Set verified release candidate version}
+    pull_policy: never
+  api:
+    image: splitvault-api:${SPLITVAULT_RELEASE:?Set verified release candidate version}
+    pull_policy: never
+  indexer:
+    image: splitvault-indexer:${SPLITVAULT_RELEASE:?Set verified release candidate version}
+    pull_policy: never

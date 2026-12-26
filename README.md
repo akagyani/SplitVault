@@ -82,6 +82,14 @@ throughput, errors and SQL statement counts without real credentials or
 external RPC. See the [benchmark guide](backend/OPERATIONS.md#backend-read-api-benchmarking)
 for reproducible workloads, the manual CI report, and performance limitations.
 
+### Versioned backend release candidates
+
+The manually dispatched [Backend Release Candidate](https://github.com/akagyani/SplitVault/actions/workflows/release-candidate.yml)
+workflow packages smoke-tested API and indexer images with an exact source SHA,
+version, migration revision, PostgreSQL digest and archive checksum. Follow the
+[verification and rollback runbook](DEPLOYMENT.md#4-versioned-backend-release-candidates)
+for a local testnet stack. It does not publish a release or deploy live services.
+
 ### Browser end-to-end tests
 
 From `SplitVault/frontend`, after `npm ci`:

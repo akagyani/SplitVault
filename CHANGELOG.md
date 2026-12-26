@@ -5,6 +5,10 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 ## Unreleased
 
 ### Added
+- Isolated Docker/PostgreSQL smoke tests, structured request logs and API admission controls.
+- Merchant reservation/reconciliation safeguards and atomic indexer batches with scoped testnet recovery.
+- Isolated API read benchmark, query-count regression tests and manual benchmark workflow.
+- Manual backend release-candidate workflow, versioned image manifest verifier and testnet deployment runbook.
 - Repository-level ignore rules for environment secrets and generated artifacts.
 - Foundry build, test and formatting CI.
 - Frontend lint, TypeScript and production build CI.
@@ -12,6 +16,7 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 - Security disclosure policy, contribution guide, code of conduct and project templates.
 
 ### Changed
+- Authenticated read routes skip an unused post-commit identity reload while preserving wallet synchronization.
 - Merchant demo requests now require a verified Privy session and subscription ownership.
 - Live merchant signing is handled by the authenticated FastAPI service; standalone frontend live signing is disabled.
 - Merchant rate-limit and idempotency records use authenticated caller identity.
