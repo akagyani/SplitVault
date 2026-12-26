@@ -5,6 +5,8 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 ## Unreleased
 
 ### Added
+- MIT license for project-owned software and documentation, with third-party notices retained.
+- Maintainer-approved branch protection proposal and wallet SDK advisory recheck; neither changes repository settings nor resolves the advisory.
 - Manual, non-publishing strict release preflight, distribution metadata check, maintainer release checklist and draft prerelease notes.
 - Explicit demo-only frontend build, rejected live configuration, disabled merchant adapter, preview verifier and opt-in screenshot capture.
 - Local simulation walkthrough, contributor starter-task backlog, maintainer growth plan and branded social preview (not an actual UI screenshot).

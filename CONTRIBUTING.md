@@ -2,7 +2,7 @@
 
 Thank you for helping improve SplitVault, a Base Sepolia payment research prototype. Contributions that make the demo easier to understand, safer and more reliable are especially welcome.
 
-Read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before contributing. A repository-wide license is not yet established; confirm the applicable terms with maintainers before submitting or redistributing code.
+Read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md) before contributing. Project-owned contributions are licensed under the [MIT License](LICENSE). Submit only material you created or have permission to contribute under these terms, retain existing copyright and license notices, and identify third-party material and applicable licenses.
 
 ## Choose an issue
 
@@ -13,7 +13,7 @@ Read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md
 
 ### First contribution
 
-Review the [starter issue backlog](docs/COMMUNITY_GROWTH.md#starter-issue-backlog) for scoped documentation and testing tasks. These are ideas, not assigned GitHub issues. Start with a reproducible problem in the [local demo walkthrough](docs/DEMO_WALKTHROUGH.md), ask the maintainers whether it is in scope, and agree on licensing/permission before submitting code. You do not need real funds or a live wallet for documentation or simulation tests.
+Review the [starter issue backlog](docs/COMMUNITY_GROWTH.md#starter-issue-backlog) for scoped documentation and testing tasks. These are ideas, not assigned GitHub issues. Start with a reproducible problem in the [local demo walkthrough](docs/DEMO_WALKTHROUGH.md), ask the maintainers whether it is in scope, and confirm you hold contribution rights before submitting code. You do not need real funds or a live wallet for documentation or simulation tests.
 
 ## Local setup
 

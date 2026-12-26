@@ -6,7 +6,7 @@ Maintainer working plan • 26 December 2026
 
 Prioritize developers learning Solidity/Foundry, payment UX designers, embedded-wallet builders, Base Sepolia developers and hackathon teams. SplitVault demonstrates three related payment controls in one interface: shared escrow, cancellation before settlement and period-limited mandates. The credential-free local simulation is the lowest-friction way to understand the product; the backend and contract tests support technical review.
 
-The public repository had **1 star, 0 forks, no topics, no homepage and no GitHub release** at the Phase 18 review. This is a baseline, not a target or ongoing count. Read the [current repository](https://github.com/akagyani/SplitVault) for up-to-date values. No verified public demo or project-wide license was found. The Phase 17 checks passed, but the existing frontend advisory is still tracked in [issue #20](https://github.com/akagyani/SplitVault/issues/20).
+The public repository had **1 star, 0 forks, no topics, no homepage and no GitHub release** at the Phase 18 review. This is a baseline, not a target or ongoing count. Read the [current repository](https://github.com/akagyani/SplitVault) for up-to-date values. At that review, no verified public demo or project-wide license was found. The repository now includes the [MIT license](../LICENSE) for project-owned software and associated documentation; public deployment remains subject to release gates. The Phase 17 checks passed, but the existing frontend advisory is still tracked in [issue #20](https://github.com/akagyani/SplitVault/issues/20).
 
 **Why developers may star:** a demonstrable payment UX pattern, readable contract examples, reproducible local flows, explicit safety limits and tests. **Why they may leave:** no hosted demo, uncertainty about redistribution rights, dependency advisory, incomplete testnet verification, or an overhyped description. Fix those gaps before pursuing broad reach.
 
@@ -14,7 +14,8 @@ The public repository had **1 star, 0 forks, no topics, no homepage and no GitHu
 
 Use the [maintainer release gate](RELEASE_GATE.md) and draft release notes only after the appropriate gates close.
 
-- [ ] Maintainers agree on a repository-wide license and contributor rights/permissions; add the chosen license through a reviewed PR. Do not use “open source” as a legal claim until then.
+- [x] Maintainer confirmed rights-holder approval and adopted MIT for project-owned software and documentation.
+- [ ] Verify third-party notices and distribution permissions for the exact release assets.
 - [ ] Resolve or document the wallet dependency advisory according to the [readiness gates](../PRODUCTION_READINESS.md); no public testnet launch with unclosed required gates.
 - [ ] Review tracked artifacts for secrets, protect main and confirm required CI checks.
 - [ ] Run the [local walkthrough](DEMO_WALKTHROUGH.md) from a fresh checkout and capture sanitized screenshots/video.
@@ -121,7 +122,7 @@ These dates are relative to approval and readiness, not a promise that release g
 | Days | Work | Success evidence |
 | --- | --- | --- |
 | 1–3 | Update About and topics, adopt preview, measure baseline, verify local install | Settings verified, two fresh setup attempts logged |
-| 4–7 | Settle licensing; address open security gates, select 2–3 starter tasks | Maintainer decision documented, no unresolved high-severity item ignored |
+| 4–7 | Verify applicable license notices; address open security gates, select 2–3 starter tasks | Maintainer decision documented, no unresolved high-severity item ignored |
 | 8–14 | Capture current walkthrough, verify accessible demo, request feedback from a handful of developers | Record user friction and reproducible defects; fix top issues |
 | 15–21 | Publish one substantive technical article on DEV.to or Hashnode; share where community rules allow | Repository referral, useful questions or issues; respond to each |
 | 22–30 | If gates pass, publish the verified demo/release and one launch post on a relevant channel | Real walkthrough and release notes; feedback prioritized and triaged |

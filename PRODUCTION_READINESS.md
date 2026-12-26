@@ -14,7 +14,17 @@ trial is conditional on the release gates below. **Do not use real funds, mainne
 deployments, or production credentials.** Do not publicly launch as a
 security-audited, production-ready payment protocol.
 
-## Phase 20 — current go/no-go review
+## Phase 21 — licensing and release blocker follow-up
+
+The audited Phase 21 starting point is [main at 88672712ee4b89a4fd30b8fd454553cbed29d121](https://github.com/akagyani/SplitVault/commit/88672712ee4b89a4fd30b8fd454553cbed29d121), the merge of [Phase 20 PR #36](https://github.com/akagyani/SplitVault/pull/36). All four PR workflows completed successfully: [backend](https://github.com/akagyani/SplitVault/actions/runs/51966457983), [contracts](https://github.com/akagyani/SplitVault/actions/runs/51966457903), [frontend](https://github.com/akagyani/SplitVault/actions/runs/51966457901) and [Dependency Review](https://github.com/akagyani/SplitVault/actions/runs/51966457937). The backend metadata unit-test step passed. Frontend CI reported 13 browser tests passed, one optional capture skipped, and ten high-severity npm dependency-chain entries for the existing Zod advisory. No manual preflight or backend candidate run was observed for the new main commit.
+
+The maintainer confirmed that the relevant rights holders approve MIT licensing for project-owned software and associated documentation. The [MIT License](LICENSE), updated contribution terms and [proposed PR-only branch protection](docs/BRANCH_PROTECTION.md) are prepared together. Actual repository rules, release publication and hosted deployment remain unapproved and unchanged. The collective copyright notice identifies SplitVault contributors; individual and third-party notices remain applicable.
+
+The [wallet SDK registry recheck](docs/DEPENDENCY_REVIEW.md) confirms that the obvious current upstream upgrades still do not demonstrate a patched Zod dependency chain. Keep issue #20 open and preserve strict release audits. The named historical raw log is verified absent from the merged Phase 20 tree; a full history scan remains unverified because the authorized Git clone attempt failed TLS verification. No bypass or secret exposure was attempted.
+
+The score below is historical evidence of the audited Phase 20 baseline; do not count the proposed licensing change until it is merged and verified. The release decision remains blocked by the existing advisory, real testnet validation, artifact/rights review, branch-rule verification and other applicable gates.
+
+## Phase 20 — go/no-go review (historical baseline)
 
 The merged Phase 19 [PR #35](https://github.com/akagyani/SplitVault/pull/35)
 contains the dedicated simulation build. The PR head was

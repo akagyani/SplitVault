@@ -1,6 +1,6 @@
 # Maintainer release gate and launch checklist
 
-**Baseline:** [main at 09fb9205da5176820680a6bc55902669981bfb04](https://github.com/akagyani/SplitVault/commit/09fb9205da5176820680a6bc55902669981bfb04), inspected 26 December 2026. Phase 20 is a proposed review, not a release authorization.
+**Baseline:** [main at 88672712ee4b89a4fd30b8fd454553cbed29d121](https://github.com/akagyani/SplitVault/commit/88672712ee4b89a4fd30b8fd454553cbed29d121), inspected 26 December 2026 after the Phase 20 merge. Phase 21 adds MIT licensing and proposed protection rules; this is not a release authorization.
 
 ## Decision by distribution scope
 
@@ -16,21 +16,22 @@ No release, tag, registry push, public deployment or live transaction is perform
 
 ## 1. Maintainer licensing decision
 
-The audited main lacks a repository-level `LICENSE`, `LICENSE.md`, `LICENSE.txt` and `COPYING`; individual Solidity sources such as `DemoUSDC.sol` carry MIT SPDX identifiers. File-level declarations do not authorize relicensing all project files, artwork or third-party contributions. Public visibility alone is not a general reuse license.
+At the Phase 20 baseline, audited main lacked a repository-level `LICENSE`, `LICENSE.md`, `LICENSE.txt` and `COPYING`; individual Solidity sources such as `DemoUSDC.sol` carry MIT SPDX identifiers. File-level declarations do not authorize relicensing all project files, artwork or third-party contributions. Public visibility alone is not a general reuse license.
 
-**Recommendation for discussion:** MIT is consistent with the inspected Solidity header and low-friction developer adoption, assuming maintainers confirm all relevant rights. Apache-2.0 may be preferable if the rights holders specifically want its express patent terms. Do not automatically select either license. Consult [GitHub's license guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) and [Choose a License](https://choosealicense.com/).
+**Phase 21 decision:** the maintainer confirmed that the relevant rights holders approve MIT licensing for project-owned software and associated documentation. The root [LICENSE](../LICENSE) uses the standard MIT text, with the collective notice “SplitVault contributors.” This does not transfer ownership, replace third-party terms or authorize unrelated assets. Consult [GitHub's license guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) and [MIT terms](https://choosealicense.com/licenses/mit/).
 
 - [ ] Identify code, artwork, documentation and third-party components and their respective rights holders.
 - [ ] Confirm the original project/fork terms and contributor permissions; preserve third-party notices and file-specific obligations.
-- [ ] Obtain recorded consent from the rights holders for distribution under the chosen terms.
-- [ ] Add the official license text as root `LICENSE`, correct copyright holder(s)/year and compatible notices through a reviewed PR.
-- [ ] Only then update README and CONTRIBUTING to describe actual reuse/contribution terms.
+- [x] Maintainer confirmed relevant rights-holder consent to MIT.
+- [x] Add the official MIT text as root `LICENSE` with collective copyright notice.
+- [ ] Review final notices/asset permissions and verify the license is on merged main.
+- [x] Update README and CONTRIBUTING to describe MIT reuse/contribution terms.
 
 A blank or placeholder license, a fabricated copyright claim or a license added without rights review is not acceptance. The automated check only detects the file; it cannot establish rights.
 
 ## 2. Repository and security controls
 
-Open [Settings → Rules](https://github.com/akagyani/SplitVault/settings/rules) (or [Branches](https://github.com/akagyani/SplitVault/settings/branches) for classic rules) as a maintainer. Configure **main** for PR-only changes, required checks and resolved conversations. Disable force pushes and branch deletion. Choose required review count based on available independent reviewers; do not lock a solo maintainer out. Confirm that the checks are sourced from GitHub Actions and test the rule on a harmless PR before enabling any stricter rule. See [protected branch guidance](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+See the [proposed exact ruleset and separate-approval steps](BRANCH_PROTECTION.md). Open [Settings → Rules](https://github.com/akagyani/SplitVault/settings/rules) (or [Branches](https://github.com/akagyani/SplitVault/settings/branches) for classic rules) as a maintainer. Configure **main** for PR-only changes, required checks and resolved conversations. Disable force pushes and branch deletion. Choose required review count based on available independent reviewers; do not lock a solo maintainer out. Confirm that the checks are sourced from GitHub Actions and test the rule on a harmless PR before enabling any stricter rule. See [protected branch guidance](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 Exact job names observed on [Phase 19 PR #35](https://github.com/akagyani/SplitVault/pull/35):
 
@@ -46,17 +47,17 @@ Use the exact contexts exposed by the rules UI (display may include workflow/job
 
 - [ ] Verify current rules and save evidence of enforcement; Phase 17 observed unprotected main, but the Phase 20 settings page did not load.
 - [ ] Review [security settings](https://github.com/akagyani/SplitVault/settings/security_analysis): dependency graph, Dependabot, private vulnerability reporting and secret scanning/push protection where eligible.
-- [ ] Confirm [issue #20](https://github.com/akagyani/SplitVault/issues/20) is closed only after a compatible upstream wallet dependency fix passes strict npm audit and real login/connect/sign regression tests.
+- [ ] Review the [Phase 21 upstream dependency recheck](DEPENDENCY_REVIEW.md). Confirm [issue #20](https://github.com/akagyani/SplitVault/issues/20) is closed only after a compatible upstream wallet dependency fix passes strict npm audit and real login/connect/sign regression tests.
 - [ ] Review all current tracked artifacts and all reachable Git history using a trusted redacting scanner; never output unredacted findings or upload them to public CI. For example, with a reviewed Gitleaks installation, use `gitleaks git --redact=100 --log-opts="--all" .` from a full clone (confirm flags for installed version). Rotate actual exposed credentials, investigate scope, and coordinate any necessary history cleanup with contributors; deletion of a current file does not remove prior copies.
 - [ ] Confirm the legacy raw Anvil log is absent from the release tree, and that known development keys are never used for valuable assets. Verify the remainder of the artifact directory separately.
 
-Phase 20 proposes removing the previously identified raw development log from the current tree, not rewriting history. Do not treat absence as evidence that secrets were never exposed.
+The Phase 20 merge removed the previously identified raw development log from the current tree, not rewriting history. Its absence was verified on the merged main SHA. Do not treat absence as evidence that secrets were never exposed.
 
 ## 3. Manual technical preflight
 
-The proposed **Release Preflight (no publication)** workflow runs on explicit manual dispatch, using the selected source SHA. Review the workflow before dispatching. It tests the metadata checker, verifies a nonempty tracked root LICENSE and absence of the named raw log, and independently runs a strict Node 22 high/critical npm audit and Python 3.12 pip-audit. Registry errors fail the audit instead of counting as clean. There are no write permissions, signers, public uploads, deployments or release creation. The npm audit uses the existing lock and skips lifecycle scripts; the Python job resolves dependencies afresh because the backend currently uses bounded, not fully locked, package versions.
+The merged **Release Preflight (no publication)** workflow runs on explicit manual dispatch, using the selected source SHA. Review the workflow before dispatching. It tests the metadata checker, verifies a nonempty tracked root LICENSE and absence of the named raw log, and independently runs a strict Node 22 high/critical npm audit and Python 3.12 pip-audit. Registry errors fail the audit instead of counting as clean. There are no write permissions, signers, public uploads, deployments or release creation. The npm audit uses the existing lock and skips lifecycle scripts; the Python job resolves dependencies afresh because the backend currently uses bounded, not fully locked, package versions.
 
-After review and merge, use [Actions](https://github.com/akagyani/SplitVault/actions) → Release Preflight (no publication) → Run workflow on **main**. Record the exact run SHA and all job URLs. Expect a failing metadata job until rights are established and a failing frontend audit until the advisory is resolved; **do not weaken the gate or set continue-on-error**.
+After the relevant review and merge, use [Actions](https://github.com/akagyani/SplitVault/actions) → Release Preflight (no publication) → Run workflow on **main**. Record the exact run SHA and all job URLs. Expect a failing metadata job until the approved LICENSE is present on main and a failing frontend audit until the advisory is resolved; **do not weaken the gate or set continue-on-error**.
 
 Equivalent local checks from an isolated clean checkout:
 

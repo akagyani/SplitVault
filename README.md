@@ -179,7 +179,7 @@ See [ROADMAP.md](ROADMAP.md) for the prioritized reliability, security and testn
 
 Bug reports, documentation improvements and reproducible testnet issues are welcome. Start with the [contribution guide](CONTRIBUTING.md), [first-contribution ideas](docs/COMMUNITY_GROWTH.md#starter-issue-backlog) and [code of conduct](CODE_OF_CONDUCT.md). Use our [security policy](SECURITY.md) for private vulnerability disclosure, rather than reporting vulnerabilities in public issues.
 
-**Licensing:** A repository-wide license has not yet been adopted. Review the applicable file-level licensing terms and obtain maintainer permission before copying, redistributing or contributing code.
+**License:** Project-owned software and associated documentation are available under the [MIT License](LICENSE). Preserve copyright and license notices. Third-party components, external assets and files with separate terms retain their applicable licenses. MIT licensing is not a claim of production safety or a permission to use other parties’ trademarks.
 
 ---
 
