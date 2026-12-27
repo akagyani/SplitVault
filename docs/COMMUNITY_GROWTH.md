@@ -1,14 +1,14 @@
 # SplitVault community growth and launch playbook
 
-Maintainer working plan • 26 December 2026
+Maintainer working plan • updated 27 December 2026
 
 ## Audience and differentiator
 
 Prioritize developers learning Solidity/Foundry, payment UX designers, embedded-wallet builders, Base Sepolia developers and hackathon teams. SplitVault demonstrates three related payment controls in one interface: shared escrow, cancellation before settlement and period-limited mandates. The credential-free local simulation is the lowest-friction way to understand the product; the backend and contract tests support technical review.
 
-The public repository had **1 star, 0 forks, no topics, no homepage and no GitHub release** at the Phase 18 review. This is a baseline, not a target or ongoing count. Read the [current repository](https://github.com/akagyani/SplitVault) for up-to-date values. At that review, no verified public demo or project-wide license was found. The repository now includes the [MIT license](../LICENSE) for project-owned software and associated documentation; public deployment remains subject to release gates. The Phase 17 checks passed, but the existing frontend advisory is still tracked in [issue #20](https://github.com/akagyani/SplitVault/issues/20).
+The public repository had **1 star, 0 forks, no topics, no homepage and no GitHub release** at the Phase 18 review. On 27 December 2026, a Phase 22 repository metadata check still showed one star, zero forks, no topics, empty homepage and no published releases; GitHub recognized the merged MIT license. These are observed baselines, not growth targets. Read the [current repository](https://github.com/akagyani/SplitVault) for up-to-date values. No verified public demo was found in either review. The [MIT license](../LICENSE) for project-owned software and associated documentation is now on main; third-party notices and public deployment gates still apply. The Phase 17 checks passed, but the existing frontend advisory is still tracked in [issue #20](https://github.com/akagyani/SplitVault/issues/20).
 
-**Why developers may star:** a demonstrable payment UX pattern, readable contract examples, reproducible local flows, explicit safety limits and tests. **Why they may leave:** no hosted demo, uncertainty about redistribution rights, dependency advisory, incomplete testnet verification, or an overhyped description. Fix those gaps before pursuing broad reach.
+**Why developers may star:** a demonstrable payment UX pattern, readable contract examples, reproducible local flows, explicit safety limits and tests. **Why they may leave:** no hosted demo, remaining third-party asset/notice review, dependency advisory, incomplete testnet verification, or an overhyped description. Fix those gaps before pursuing broad reach.
 
 ## Before external launch
 
@@ -24,11 +24,11 @@ Use the [maintainer release gate](RELEASE_GATE.md) and draft release notes only 
 - [ ] Run release-candidate checks as described in [deployment](../DEPLOYMENT.md) and document the precise version/source SHA and safety limitations.
 - [ ] Review the support load and have one maintainer responsible for issue triage and private vulnerability reports.
 
-A modest technical feedback request about the current local simulation is reasonable now if clearly described. Do not distribute or invite code reuse before rights are resolved. No mainnet, real money, guaranteed gasless execution, unconditionally reversible payment or independent security-audit claims.
+A modest technical feedback request about the current local simulation is reasonable now if clearly described. Retain applicable third-party notices; finish any remaining artifact and asset review before distributing release artifacts. No mainnet, real money, guaranteed gasless execution, unconditionally reversible payment or independent security-audit claims.
 
 ## Starter issue backlog
 
-These are proposed titles, not existing issues. Search for duplicates, confirm licensing and maintainer capacity, and create only scoped issues after agreement. Suggested labels: `documentation`, `good first issue`, `help wanted`, `testing`. Keep authentication, signing, contract economics and migrations out of beginner assignments.
+These are proposed titles, not existing issues. Search for duplicates, confirm applicable notices and maintainer capacity, and create only scoped issues after agreement. Suggested labels: `documentation`, `good first issue`, `help wanted`, `testing`. Keep authentication, signing, contract economics and migrations out of beginner assignments.
 
 | Proposed issue | Relevant files | Acceptance criteria | Suggested effort |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ These are proposed titles, not existing issues. Search for duplicates, confirm l
 | Explain pool refund/finalization examples | [contract tests](../SplitVault/contracts/test/SplitVault.t.sol), [contract README](../SplitVault/contracts/README.md) | Match contract behavior, include settlement and expired/refund distinction | 2–3 h |
 | Add a single missing simulated failure-state test | [demo tests](../SplitVault/frontend/e2e/demo.spec.ts) | Reproduce one scenario not already covered; browser assertion guards regression | 2–4 h |
 
-Select 2–3 issues initially, each with context, screenshots or steps, affected paths, acceptance criteria, a test command and a maintainer point of contact. Do not open duplicates just to increase activity.
+Start with the three [reviewed issue drafts](STARTER_ISSUES.md), each with context, scope, acceptance criteria and validation steps. Phase 22 found no matching open issues; recheck for duplicates before publishing. Do not open duplicates just to increase activity.
 
 ## Draft launch copy
 

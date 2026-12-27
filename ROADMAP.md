@@ -9,7 +9,8 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [x] Configure frontend, backend and contract CI plus Dependabot.
 - [x] Publish a security disclosure policy.
 - [x] Verify successful Dependency Review runs.
-- [ ] Apply and verify the [proposed main branch protection](docs/BRANCH_PROTECTION.md).
+- [ ] Import, activate and verify the [proposed main branch protection](docs/BRANCH_PROTECTION.md) after explicit approval.
+- [ ] Review GitHub security administration settings and verify eligible protections.
 - [ ] Resolve current frontend dependency advisories with compatible updates ([Phase 21 registry recheck](docs/DEPENDENCY_REVIEW.md)).
 - [ ] Review current tracked artifacts and full history; rotate any credentials that may previously have been exposed.
 - [ ] Complete strict release preflight and record independent rights/security sign-off.
@@ -41,8 +42,9 @@ SplitVault explores programmable payments on Base Sepolia. Priorities emphasize 
 - [ ] Document deployment addresses and versioned testnet artifacts.
 - [x] Prepare consistent branding, repository discovery metadata and a contributor/community launch plan.
 - [x] Add a dedicated simulation build mode, disabled merchant route and verification guide.
-- [ ] Apply repository About/topics/social preview settings and verify a hosted demo.
-- [ ] Invite and review small community contributions after licensing is settled.
+- [ ] Apply and verify repository About/topics/social preview settings.
+- [ ] Verify a hosted simulation; do not add an unverified homepage.
+- [ ] Publish and review the three [starter issue drafts](docs/STARTER_ISSUES.md) after approval.
 - [ ] Publish a first versioned testnet release after the readiness gates pass.
 
 For the final review findings, evidence and launch gates, see [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and the [maintainer release checklist](docs/RELEASE_GATE.md).

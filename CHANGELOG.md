@@ -5,6 +5,7 @@ Notable repository changes are recorded here. SplitVault is a testnet research p
 ## Unreleased
 
 ### Added
+- Importable disabled-by-default main branch ruleset with five observed GitHub Actions check contexts, plus three scoped starter issue drafts.
 - MIT license for project-owned software and documentation, with third-party notices retained.
 - Maintainer-approved branch protection proposal and wallet SDK advisory recheck; neither changes repository settings nor resolves the advisory.
 - Manual, non-publishing strict release preflight, distribution metadata check, maintainer release checklist and draft prerelease notes.
