@@ -2,7 +2,10 @@
 
 **Status:** configuration proposal; not applied. The maintainer has requested
 PR-only merges and all five existing CI jobs as required checks. Changes to
-repository settings need separate approval.
+repository settings need separate approval. On 27 December 2026, GitHub API
+metadata confirmed `main` was not protected and the repository ruleset
+list was empty. The admin settings page was not accessible in the signed-out
+browser; private security settings remain unverified.
 
 ## Exact proposed ruleset
 
@@ -29,8 +32,9 @@ Do not stack conflicting protections.
 | Bypass | None by default; review explicitly before any exception |
 | Require linear history, signed commits, merge queue or deployments | Not part of this proposal; preserve the existing merge workflow |
 
-All five exact job names were observed in the successful Phase 19 pull
-request. Select the actual check context displayed by GitHub (the UI can
+All five exact job names were observed in the successful Phase 21 pull
+request (#37), and the check-run API identified each source as GitHub
+Actions (integration ID 15368). Select the actual check context displayed by GitHub (the UI can
 prefix a job name with its workflow name):
 
 1. `Pytest Suite & pip-audit (Ubuntu / Python 3.12)`
@@ -43,6 +47,40 @@ The strict Release Preflight is **not** a required ordinary pull request
 check. It is a separately dispatched release assessment and will continue
 to fail while existing high-severity npm findings remain unresolved. A
 passing report-only development audit is not a clean security audit.
+
+## Import the reviewed ruleset template
+
+The [main-ruleset.json](governance/main-ruleset.json) file uses the GitHub
+ruleset schema, the exact five check contexts, their observed integration ID,
+and an exact `refs/heads/main` target. It intentionally imports as
+**Disabled** for review; it does not enforce anything merely by being
+committed to the repository. Review all settings and switch enforcement to
+Active only with separate maintainer approval. No bypass actors are configured.
+Zero required approvals avoids blocking a sole maintainer; the PR and five
+successful checks are still required when active.
+
+In GitHub Settings, select Rules → Rulesets → New ruleset → Import a ruleset,
+choose the JSON, verify its exact target and five contexts, then save after
+approval. The [ruleset import instructions](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/managing-rulesets-for-a-repository)
+describe the interface; if import is unavailable, use the settings table above.
+Never add the manual Release Preflight as a required PR check.
+
+## Security settings review (separate action)
+
+The connected API confirmed branch/ruleset metadata but did not expose current
+admin-only security switches. In the repository's [security settings](https://github.com/akagyani/SplitVault/settings/security_analysis),
+inspect and, after separate approval, enable eligible free settings that are
+not already on:
+
+- [ ] Dependency graph and Dependabot alerts/security updates.
+- [ ] Secret scanning user alerts and push protection where available.
+- [ ] Private vulnerability reporting, consistent with SECURITY.md.
+- [ ] Consider CodeQL default setup for supported languages after reviewing
+  workflow costs, permissions and overlap with the existing CI.
+
+Do not disable protections, activate paid features or publish alert details.
+See [GitHub security quickstart](https://docs.github.com/en/code-security/getting-started/quickstart-for-securing-your-repository).
+Secret scanning settings are not a substitute for full-history redacted review.
 
 ## Acceptance and rollback
 

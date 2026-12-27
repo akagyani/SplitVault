@@ -33,6 +33,6 @@ The first screenshot-capture attempt was obstructed by notifications on a narrow
 
 ## What remains unverified
 
-No public URL, hosting configuration, live wallet authentication, onchain settlement or testnet recovery was verified. The existing dependency advisory, project-wide licensing decision and release gates remain open. These images are not proof of production security or real-value payment capability.
+No public URL, hosting configuration, live wallet authentication, onchain settlement or testnet recovery was verified. At capture time, the existing dependency advisory, licensing decision and release gates were open. Phase 21 subsequently merged the MIT License; the dependency advisory and other release gates remain open. These images are not proof of production security or real-value payment capability.
 
 Follow [demo deployment](DEMO_DEPLOYMENT.md) to reproduce the checks and prepare a restricted preview; follow [the walkthrough](DEMO_WALKTHROUGH.md) for the simulated flows.

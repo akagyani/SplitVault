@@ -1,6 +1,6 @@
 # SplitVault — programmable payments on Base Sepolia
 
-**Split expenses. Stay in control.** Explore group escrow, reversible transfers and recurring spending caps in a local simulation or on Base Sepolia.
+**Split expenses. Stay in control.** Explore how friends can contribute their own shares to group escrow for shared expenses, cancel eligible pending transfers and cap recurring spending in a local simulation or on Base Sepolia.
 
 [Try locally](#try-it-locally) · [Demo walkthrough](docs/DEMO_WALKTHROUGH.md) · [Architecture](#architecture) · [Contributor guide](CONTRIBUTING.md) · [Testnet readiness](PRODUCTION_READINESS.md)
 
@@ -14,7 +14,7 @@
 
 ![SplitVault brand illustration: group escrow, cancel pending transfers, set and revoke spending caps. Testnet prototype, no real funds.](docs/brand/social-preview.png)
 
-Built for **CODE RELAY 5.0's Web3 track**, SplitVault explores how programmable smart contracts and embedded wallets can make shared payment workflows easier to understand.
+Built for **CODE RELAY 5.0's Web3 track**, SplitVault explores a group-payment experience for shared meals, trips and similar expenses: instead of one friend advancing the whole bill, each participant can contribute a share to a common escrow pool. The pool settles when its funding target is reached; cancellation and refunds follow the contract rules. This is a payment prototype, not a travel-booking service or an integrated real-world merchant checkout.
 
 ## Features
 
@@ -177,7 +177,7 @@ See [ROADMAP.md](ROADMAP.md) for the prioritized reliability, security and testn
 
 ## Contributing
 
-Bug reports, documentation improvements and reproducible testnet issues are welcome. Start with the [contribution guide](CONTRIBUTING.md), [first-contribution ideas](docs/COMMUNITY_GROWTH.md#starter-issue-backlog) and [code of conduct](CODE_OF_CONDUCT.md). Use our [security policy](SECURITY.md) for private vulnerability disclosure, rather than reporting vulnerabilities in public issues.
+Bug reports, documentation improvements and reproducible testnet issues are welcome. Start with the [contribution guide](CONTRIBUTING.md), [first-contribution task drafts](docs/STARTER_ISSUES.md) and [code of conduct](CODE_OF_CONDUCT.md). Use our [security policy](SECURITY.md) for private vulnerability disclosure, rather than reporting vulnerabilities in public issues.
 
 **License:** Project-owned software and associated documentation are available under the [MIT License](LICENSE). Preserve copyright and license notices. Third-party components, external assets and files with separate terms retain their applicable licenses. MIT licensing is not a claim of production safety or a permission to use other parties’ trademarks.
 

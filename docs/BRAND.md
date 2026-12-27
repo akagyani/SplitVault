@@ -4,7 +4,7 @@
 
 **Split expenses. Stay in control.**
 
-SplitVault is a public testnet research prototype for programmable payment UX. The three product pillars are group escrow, time-buffered transfers and recurring spending caps. The local simulation needs no live wallet or funds. Live configuration targets Base Sepolia; neither a public deployment nor an independent security audit is claimed.
+SplitVault is an MIT-licensed testnet research prototype for group expenses and programmable payment UX. The intended experience is for friends to fund their own shares for meals, trips and other group purchases without one friend fronting the entire bill; the existing implementation is a simulated/testnet payment prototype, not a booking system. The three product pillars are group escrow, time-buffered transfers and recurring spending caps. The local simulation needs no live wallet or funds. Live configuration targets Base Sepolia; neither a public deployment nor an independent security audit is claimed.
 
 Use the current in-app mark (a split vault dial), not a new unrelated logo. The social preview is a brand illustration, not a screenshot or evidence of a deployed product.
 
@@ -35,7 +35,7 @@ Inspect the exported image at full size and at small preview size. Keep it at 12
 
 The repository description previously used “walletless” and “gasless” without stating prerequisites. Embedded wallets are still wallets and sponsorship depends on configuration. Use this description instead:
 
-> Testnet prototype for programmable payments: group escrow, reversible transfers and recurring spending caps. Try a local demo or explore Base Sepolia.
+> Testnet payment prototype for shared expenses: fund your share through group escrow, undo eligible pending transfers and cap recurring spending. Try the local simulation.
 
 Recommended topics (copy one at a time into the About settings):
 
@@ -44,6 +44,8 @@ web3
 blockchain
 payments
 programmable-payments
+group-payments
+expense-splitting
 base
 base-sepolia
 stablecoins
@@ -57,10 +59,10 @@ nextjs
 typescript
 fastapi
 postgresql
-hackathon
+open-source
 ```
 
-These 18 topics describe the actual implementation and use case. Add them using [GitHub's topic guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics). An `open-source` topic is appropriate once the approved [MIT license](../LICENSE) is merged into the default branch. Do not imply that a public deployment has been verified.
+These 20 topics describe the actual implementation and intended shared-expense use case. Add them using [GitHub's topic guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics). The `open-source` topic is appropriate because GitHub recognized the approved [MIT license](../LICENSE) on main at the Phase 22 baseline. Do not imply that a public deployment has been verified.
 
 1. On the repository home page, use the gear next to **About**; replace the description and add the topics.
 2. Leave **Website** empty until the hosted URL has passed the live or simulated demo acceptance checklist. A hosted simulation must be described as such.
@@ -68,4 +70,4 @@ These 18 topics describe the actual implementation and use case. Add them using 
 4. Reopen the repository and verify description, topics and preview. Verify the current README in signed-out view.
 5. Follow the [community growth plan](COMMUNITY_GROWTH.md); do not publish claims of security certification, guaranteed gas sponsorship, reversibility after settlement or production readiness.
 
-Changes to GitHub settings are a separate maintainer action; this document does not modify them.
+Phase 22 confirmed that the current GitHub description still contained the old walletless/gasless wording, that no topics were set and that Website was empty. The reviewed PNG is 1280 × 640, 114 KB (approximately); its Git blob matches the committed asset. The current social-preview setting was not accessible. Changes to GitHub settings are a separate maintainer action; this document does not modify them.

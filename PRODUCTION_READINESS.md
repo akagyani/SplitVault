@@ -1,8 +1,9 @@
 # SplitVault — testnet readiness review
 
-**Latest review:** 26 December 2026 (Phase 20)
+**Latest review:** 27 December 2026 (Phase 22)
 **Audited branch:** `main`
-**Audited commit:** [09fb9205da5176820680a6bc55902669981bfb04](https://github.com/akagyani/SplitVault/commit/09fb9205da5176820680a6bc55902669981bfb04)
+**Audited commit:** [67d890da196fb0984d1af2ccd9fb6ed413931ec8](https://github.com/akagyani/SplitVault/commit/67d890da196fb0984d1af2ccd9fb6ed413931ec8)
+**Phase 20 baseline:** [09fb9205da5176820680a6bc55902669981bfb04](https://github.com/akagyani/SplitVault/commit/09fb9205da5176820680a6bc55902669981bfb04)
 **Earlier Phase 17 baseline:** [35eb11d067b57436f5e820d60fab9b4147bec575](https://github.com/akagyani/SplitVault/commit/35eb11d067b57436f5e820d60fab9b4147bec575)
 **Assessment:** engineering review of the current repository, **not an independent security audit or production certification**.
 
@@ -14,7 +15,37 @@ trial is conditional on the release gates below. **Do not use real funds, mainne
 deployments, or production credentials.** Do not publicly launch as a
 security-audited, production-ready payment protocol.
 
-## Phase 21 — licensing and release blocker follow-up
+## Phase 22 — repository governance and discoverability
+
+Phase 21 merged through [PR #37](https://github.com/akagyani/SplitVault/pull/37).
+All four PR workflows (five GitHub Actions jobs) passed; see [backend](https://github.com/akagyani/SplitVault/actions/runs/51967516318),
+[contracts](https://github.com/akagyani/SplitVault/actions/runs/51967516323),
+[frontend](https://github.com/akagyani/SplitVault/actions/runs/51967516371)
+and [Dependency Review](https://github.com/akagyani/SplitVault/actions/runs/51967516347).
+Frontend logged 13 browser tests passed, one optional capture skipped and ten
+high-severity entries through the existing Zod dependency chain. GitHub
+recognized MIT licensing, but main remained unprotected, zero rulesets
+were configured, and the repository had one star, zero forks, zero topics,
+an empty homepage and no published releases. Admin-only security switch and
+social-preview settings could not be verified; the direct settings page was
+unavailable in a signed-out browser.
+
+The updated [brand plan](docs/BRAND.md) foregrounds group expense payments;
+a [ruleset template](docs/BRANCH_PROTECTION.md) records five exact verified
+job contexts and the GitHub Actions source. Three [starter issues](docs/STARTER_ISSUES.md)
+are drafted, not published. No settings change, release, hosted preview or
+issue publication occurred during preparation. Issue #20 remains open; no
+manual release preflight was observed for this audited SHA.
+
+**Updated qualitative score: 75/100** on the merged Phase 21 baseline.
+Open-source readiness increases from 2/5 to 4/5 because the MIT license is
+recognized and contributor/governance materials exist. The other scores
+from the Phase 20 table below are unchanged; prepared but unapplied
+discovery settings and rules do not earn additional points. This remains a
+testnet research prototype, not an independent security audit or approval
+to distribute a live payment service.
+
+## Phase 21 — licensing and release blocker follow-up (historical)
 
 The audited Phase 21 starting point is [main at 88672712ee4b89a4fd30b8fd454553cbed29d121](https://github.com/akagyani/SplitVault/commit/88672712ee4b89a4fd30b8fd454553cbed29d121), the merge of [Phase 20 PR #36](https://github.com/akagyani/SplitVault/pull/36). All four PR workflows completed successfully: [backend](https://github.com/akagyani/SplitVault/actions/runs/51966457983), [contracts](https://github.com/akagyani/SplitVault/actions/runs/51966457903), [frontend](https://github.com/akagyani/SplitVault/actions/runs/51966457901) and [Dependency Review](https://github.com/akagyani/SplitVault/actions/runs/51966457937). The backend metadata unit-test step passed. Frontend CI reported 13 browser tests passed, one optional capture skipped, and ten high-severity npm dependency-chain entries for the existing Zod advisory. No manual preflight or backend candidate run was observed for the new main commit.
 
@@ -22,14 +53,14 @@ The maintainer confirmed that the relevant rights holders approve MIT licensing 
 
 The [wallet SDK registry recheck](docs/DEPENDENCY_REVIEW.md) confirms that the obvious current upstream upgrades still do not demonstrate a patched Zod dependency chain. Keep issue #20 open and preserve strict release audits. The named historical raw log is verified absent from the merged Phase 20 tree; a full history scan remains unverified because the authorized Git clone attempt failed TLS verification. No bypass or secret exposure was attempted.
 
-The score below is historical evidence of the audited Phase 20 baseline; do not count the proposed licensing change until it is merged and verified. The release decision remains blocked by the existing advisory, real testnet validation, artifact/rights review, branch-rule verification and other applicable gates.
+The historical Phase 20 score below did not count the licensing change. The Phase 22 review above records its verified merge and revised score. The release decision remains blocked by the existing advisory, real testnet validation, artifact/rights review, branch-rule verification and other applicable gates.
 
 ## Phase 20 — go/no-go review (historical baseline)
 
 The merged Phase 19 [PR #35](https://github.com/akagyani/SplitVault/pull/35)
 contains the dedicated simulation build. The PR head was
 `7770caa00524977f9f2f92415e996ea3db3a790c`; main is now the audited
-merge SHA above. The four PR workflows (five jobs) completed successfully.
+Phase 20 baseline SHA in the header. The four PR workflows (five jobs) completed successfully.
 The main push triggered Frontend CI, which also completed successfully; it
 did not rerun every component because push filters apply. The logs establish:
 
@@ -66,7 +97,7 @@ proposed. A strict preflight is not a substitute for human sign-off, live
 integration or independent review; it is not a required development PR check.
 See [the release gate](docs/RELEASE_GATE.md) for precise next actions.
 
-## Updated qualitative score — merged main only
+## Historical qualitative score — Phase 20 baseline
 
 The same 100-point rubric is used; this reflects post-Phase 17 hardening and
 Phase 19 verified simulation, not proposed Phase 20 changes.
